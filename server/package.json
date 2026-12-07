@@ -1,0 +1,43 @@
+{
+  "name": "wereuse-server",
+  "version": "1.0.0",
+  "description": "WeReUse API - authentication, profiles, notifications, categories, listings, chat, ratings, complaints, demo payments and the ReUse AI price assistant",
+  "main": "src/server.js",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "seed:admin": "node src/scripts/seedAdmin.js",
+    "storage:migrate": "node src/scripts/migrateUploads.js",
+    "test": "node --test --test-force-exit tests/api.test.js tests/listings.test.js tests/chat.test.js tests/complaints.test.js tests/payments.test.js tests/moderation.test.js tests/account.test.js tests/priceModel.test.js tests/AutoVerifyDecide.test.js tests/AutoVerifyFlow.test.js tests/verification.test.js tests/site.test.js tests/loginLock.test.js tests/support.test.js tests/security.test.js",
+    "test:mail": "node src/scripts/testMail.js",
+    "ai:dataset": "node src/scripts/trainPriceModel.js dataset",
+    "ai:train": "node src/scripts/trainPriceModel.js train"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "morgan": "^1.10.0",
+    "multer": "^2.0.2",
+    "nodemailer": "^10.1.0",
+    "sharp": "^0.35.5",
+    "socket.io": "^4.8.4",
+    "tesseract.js": "^5.1.1",
+    "zod": "^3.24.1",
+    "zxing-wasm": "^3.1.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9",
+    "supertest": "^7.0.0"
+  }
+}

@@ -1,0 +1,233 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Theme colours as "R G B" channels (Tailwind adds the opacity). Light = the original palette. */
+  :root {
+    --c-ink: 15 29 43;
+    --c-ink-soft: 71 88 103;
+    --c-ink-faint: 93 109 123;
+    --c-paper: 245 247 250;
+    --c-line: 227 232 238;
+    --c-surface: 255 255 255;
+    --c-blue-50: 234 245 252;
+    --c-blue-100: 211 234 249;
+    --c-blue-200: 168 212 242;
+    --c-blue-300: 109 184 232;
+    --c-blue-400: 47 153 219;
+    --c-blue-500: 8 128 205;
+    --c-blue-600: 6 104 168;
+    --c-blue-700: 7 82 138;
+    --c-blue-800: 11 63 107;
+    --c-blue-900: 10 44 75;
+    --c-green-50: 237 248 238;
+    --c-green-100: 214 240 217;
+    --c-green-200: 173 224 179;
+    --c-green-300: 122 204 133;
+    --c-green-400: 79 185 85;
+    --c-green-500: 58 158 65;
+    --c-green-600: 45 128 53;
+    --c-green-700: 38 102 44;
+    --c-green-800: 31 80 38;
+    --c-amber-50: 255 248 228;
+    --c-amber-100: 255 239 194;
+    --c-amber-600: 183 121 31;
+    --c-amber-800: 122 75 0;
+    --c-coral-50: 253 240 237;
+    --c-coral-100: 251 221 215;
+    --c-coral-600: 192 57 43;
+    --c-coral-800: 143 36 24;
+    --c-violet-50: 245 243 255;
+    --c-violet-100: 237 233 254;
+    --c-violet-200: 221 214 254;
+    --c-violet-300: 196 181 253;
+  }
+  /* Dark theme: deep navy page, lighter navy cards, near-white text, a brighter blue (reference design) */
+  .dark {
+    color-scheme: dark;
+    --c-ink: 232 238 245;
+    --c-ink-soft: 169 183 199;
+    --c-ink-faint: 138 154 173;
+    --c-paper: 10 21 37;
+    --c-line: 31 48 70;
+    --c-surface: 15 30 48;
+    --c-blue-50: 15 39 65;
+    --c-blue-100: 19 52 87;
+    --c-blue-200: 29 74 120;
+    --c-blue-300: 44 106 168;
+    --c-blue-400: 77 163 240;
+    --c-blue-500: 77 163 240;
+    --c-blue-600: 47 134 216;
+    --c-blue-700: 39 116 191;
+    --c-blue-800: 31 99 166;
+    --c-blue-900: 23 79 134;
+    --c-green-50: 14 42 34;
+    --c-green-100: 18 53 36;
+    --c-green-200: 27 77 53;
+    --c-green-300: 44 122 79;
+    --c-green-400: 79 201 119;
+    --c-green-500: 63 191 106;
+    --c-green-600: 47 158 85;
+    --c-green-700: 39 138 72;
+    --c-green-800: 32 115 60;
+    --c-amber-50: 43 34 16;
+    --c-amber-100: 58 45 18;
+    --c-amber-600: 214 154 45;
+    --c-amber-800: 181 131 42;
+    --c-coral-50: 46 21 25;
+    --c-coral-100: 71 32 42;
+    --c-coral-600: 224 88 74;
+    --c-coral-800: 196 70 58;
+    --c-violet-50: 30 26 58;
+    --c-violet-100: 39 34 74;
+    --c-violet-200: 58 50 112;
+    --c-violet-300: 76 66 160;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    min-height: 100vh;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display font-bold tracking-tight text-ink;
+  }
+  h1 {
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 3px solid #2f99db;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: #d3eaf9;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---- buttons: one height, one radius; colour says what it does ---- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-semibold leading-5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .btn-primary {
+    @apply bg-blue-600 text-white shadow-card hover:bg-blue-700 active:bg-blue-800;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink shadow-card hover:border-blue-200 hover:bg-blue-50/60;
+  }
+  .btn-success {
+    @apply bg-green-600 text-white shadow-card hover:bg-green-700 active:bg-green-800;
+  }
+  .btn-danger {
+    @apply bg-coral-600 text-white shadow-card hover:bg-coral-800;
+  }
+  .btn-gold {
+    @apply border border-gold-600 bg-gold-400 text-gold-900 hover:bg-gold-300 active:bg-gold-500;
+  }
+  .btn-ghost {
+    @apply text-ink-soft hover:bg-ink/5 hover:text-ink;
+  }
+
+  /* ---- form fields ---- */
+  .input {
+    @apply w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink shadow-[inset_0_1px_1px_rgba(15,29,43,0.03)] transition placeholder:text-ink-faint/80 hover:border-ink/20 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:bg-paper disabled:text-ink-soft;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-coral-600 focus:border-coral-600 focus:ring-coral-100;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+
+  /* ---- surfaces ---- */
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-card;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.08em] text-blue-700;
+  }
+}
+
+/* White panels across the app (bg-white + border) get the same quiet lift as .card */
+@layer utilities {
+  .bg-surface.border-line.rounded-xl,
+  .bg-surface.border-line.rounded-2xl {
+    box-shadow: 0 1px 2px rgba(15, 29, 43, 0.04), 0 1px 3px rgba(15, 29, 43, 0.06);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.toast-in {
+  animation: toast-in 0.18s ease-out;
+}
+
+/* ---------------- dark theme (the toggle in the top bar; see utils/theme.js) ----------------
+   Only colours change. Coloured TEXT needs lighter shades on navy than the same colour as a background,
+   so text classes get their own dark values here (backgrounds use the variables above). */
+.dark body {
+  background-color: rgb(var(--c-paper));
+  /* the reference design's soft green glow (bottom left) and blue glow (top right) */
+  background-image: radial-gradient(1100px 650px at -5% 105%, rgba(47, 158, 85, 0.13), transparent 60%),
+    radial-gradient(900px 600px at 105% -5%, rgba(43, 132, 214, 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+.dark ::selection {
+  background: #1d4a78;
+}
+.dark .bg-brand-soft {
+  background-image: linear-gradient(135deg, rgba(43, 132, 214, 0.14) 0%, rgba(10, 21, 37, 0) 55%, rgba(47, 158, 85, 0.1) 100%);
+}
+.dark .shadow-card,
+.dark .bg-surface.border-line.rounded-xl,
+.dark .bg-surface.border-line.rounded-2xl {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.dark .shadow-pop {
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+/* the logo keeps its white circle on navy, as in the reference design */
+.dark .logo-mark {
+  border-radius: 9999px;
+  background: #fff;
+  padding: 2px;
+}
+
+/* coloured text, readable on navy */
+.dark .text-blue-500, .dark .text-blue-600 { color: #6cb6f5; }
+.dark .text-blue-700, .dark .hover\:text-blue-700:hover, .dark .group:hover .group-hover\:text-blue-700 { color: #8cc8ff; }
+.dark .text-blue-800, .dark .text-blue-900 { color: #b3dbff; }
+.dark .text-blue-100 { color: #d6eafb; }
+.dark .text-green-600 { color: #5fd88f; }
+.dark .text-green-700, .dark .text-green-800 { color: #7ee2a1; }
+.dark .text-coral-600, .dark .hover\:text-coral-600:hover { color: #ff8a7a; }
+.dark .text-coral-800 { color: #ffa597; }
+.dark .text-amber-800 { color: #f5c76a; }
+.dark .text-violet-700, .dark .text-violet-800, .dark .text-violet-900 { color: #c4b5fd; }
+.dark .text-gold-700 { color: #f5d36b; }
+/* text on gold / coloured badges keeps its dark colour */
+.dark .bg-gold-400 .text-gold-900, .dark .bg-gold-400.text-gold-900 { color: #4a3600; }
