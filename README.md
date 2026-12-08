@@ -3,6 +3,12 @@
 
 ![logo](client/public/logo.png)
 
+## 🌐 Live link
+
+**Try WeReUse online:** [https://wereuse-deploy.vercel.app](https://wereuse-deploy.vercel.app)
+
+> The server runs on a free plan, so the first page load after a quiet period can take up to a minute while it wakes up.
+
 WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations) and ReUse AI**, the project's own price assistant.
 
 ---
