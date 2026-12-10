@@ -271,10 +271,12 @@ export default function UserProfile() {
                 Admin
               </h2>
               <dl className="space-y-1 text-sm">
-                <div>
-                  <dt className="inline text-ink-faint">E-mail: </dt>
-                  <dd className="inline break-all font-semibold">{profile.email}</dd>
-                </div>
+                {!profile.isAdmin && (
+                  <div>
+                    <dt className="inline text-ink-faint">E-mail: </dt>
+                    <dd className="inline break-all font-semibold">{profile.email}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="inline text-ink-faint">Wallet: </dt>
                   <dd className="inline font-semibold">{formatTaka(profile.walletBalance)}</dd>
@@ -291,7 +293,18 @@ export default function UserProfile() {
                   </dd>
                 </div>
               </dl>
-              <ModerationPanel account={profile} onChanged={(next) => setData((d) => ({ ...d, profile: { ...d.profile, ...next } }))} />
+              {profile.isAdmin ? (
+                // an admin's marketplace account: admins are managed on the Admins page, not blocked here
+                <p className="text-sm text-ink-soft">
+                  This is an admin&apos;s marketplace account. Admins cannot be blocked here; manage them on the{' '}
+                  <Link to="/admin/admins" className="font-semibold text-blue-700 underline">
+                    Admins page
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <ModerationPanel account={profile} onChanged={(next) => setData((d) => ({ ...d, profile: { ...d.profile, ...next } }))} />
+              )}
             </section>
           )}
         </aside>

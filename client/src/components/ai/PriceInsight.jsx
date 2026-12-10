@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Sparkles } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import ReUseAiMark from './ReUseAiMark';
 import { aiApi } from '../../api';
 import { formatTaka } from '../../utils/payments';
 
@@ -13,14 +14,14 @@ const VERDICTS = {
 };
 const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Rough guess' };
 
-/** The little "ReUse AI" label with its sparkle */
+/** The "ReUse AI" label: its mark (matching the WeReUse logo) and the name in the logo's colours */
 export function AiLabel({ className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 font-semibold text-violet-700 ${className}`}>
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-blue-500 text-white" aria-hidden="true">
-        <Sparkles className="h-3.5 w-3.5" />
+    <span className={`inline-flex items-center gap-1.5 font-semibold ${className}`}>
+      <ReUseAiMark className="h-[1.45em] w-[1.45em]" />
+      <span aria-label={AI_NAME}>
+        <span className="text-green-600" aria-hidden="true">ReUse</span> <span className="text-blue-600" aria-hidden="true">AI</span>
       </span>
-      {AI_NAME}
     </span>
   );
 }
@@ -179,7 +180,7 @@ export default function PriceInsight({ listingId, mine = false, onSuggestOffer, 
 
       {!mine && onSuggestOffer && estimate.suggestedOffer && (
         <button type="button" onClick={() => onSuggestOffer(estimate.suggestedOffer)} className="btn mt-3 border border-violet-300 bg-surface !py-1.5 text-sm text-violet-800 hover:bg-violet-50">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <ReUseAiMark className="h-4 w-4" />
           Offer {formatTaka(estimate.suggestedOffer)}
         </button>
       )}

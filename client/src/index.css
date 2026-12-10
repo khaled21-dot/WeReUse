@@ -229,5 +229,11 @@
 .dark .text-amber-800 { color: #f5c76a; }
 .dark .text-violet-700, .dark .text-violet-800, .dark .text-violet-900 { color: #c4b5fd; }
 .dark .text-gold-700 { color: #f5d36b; }
+.dark .text-gold-900 { color: #ffe27a; }
+.dark .text-gold-600 { color: #e6bc00; }
+/* pale gold boxes (admin box, rating boxes, "make admin"): a dark gold tint on navy, so the theme's light text stays readable */
+.dark .bg-gold-50 { background-color: rgb(230 188 0 / 0.08); }
+.dark .bg-gold-100 { background-color: rgb(230 188 0 / 0.16); }
+.dark .border-gold-200, .dark .border-gold-300 { border-color: rgb(230 188 0 / 0.35); }
 /* text on gold / coloured badges keeps its dark colour */
 .dark .bg-gold-400 .text-gold-900, .dark .bg-gold-400.text-gold-900 { color: #4a3600; }

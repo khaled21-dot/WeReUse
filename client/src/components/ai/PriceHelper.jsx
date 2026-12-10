@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import ReUseAiMark from './ReUseAiMark';
 import { aiApi } from '../../api';
 import { parseApiError } from '../../api/client';
 import { formatTaka } from '../../utils/payments';
@@ -37,7 +38,7 @@ export default function PriceHelper({ values, onUse }) {
   return (
     <div className="mt-2">
       <button type="button" onClick={ask} disabled={busy} className="btn border border-violet-300 bg-violet-50 !py-1.5 text-sm text-violet-800 hover:bg-violet-100">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ReUseAiMark className="h-4 w-4" />}
         {estimate ? 'Ask again' : 'Ask ReUse AI for a fair price'}
       </button>
       {error && <p className="mt-1.5 text-[13px] font-medium text-coral-600">{error}</p>}

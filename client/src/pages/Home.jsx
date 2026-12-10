@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, MessageCircleMore, ShieldCheck, Sparkles, UserCheck, Wallet } from 'lucide-react';
+import { ArrowRight, MapPin, MessageCircleMore, ShieldCheck, UserCheck, Wallet } from 'lucide-react';
+import ReUseAiMark from '../components/ai/ReUseAiMark';
 import { useAuth } from '../context/AuthContext';
 import { homeFor } from '../utils/format';
 
 const FEATURES = [
   { icon: ShieldCheck, tone: 'bg-blue-50 text-blue-700', title: 'Students only', text: 'Every member has shown a real university ID. Nobody posts or chats before that.' },
   { icon: MessageCircleMore, tone: 'bg-green-50 text-green-700', title: 'Private, encrypted chat', text: 'Messages are end-to-end encrypted: only you and the other student can read them.' },
-  { icon: Sparkles, tone: 'bg-blue-50 text-blue-700', title: 'Fair prices', text: 'ReUse AI compares an item with similar ones and suggests a fair price range.' },
+  { icon: ReUseAiMark, tone: 'bg-blue-50 text-blue-700', title: 'Fair prices', text: 'ReUse AI compares an item with similar ones and suggests a fair price range.' },
   { icon: MapPin, tone: 'bg-green-50 text-green-700', title: 'Pickup map', text: 'Choose where to meet on a map of Bangladesh, down to the exact gate.' },
   { icon: Wallet, tone: 'bg-blue-50 text-blue-700', title: 'Demo wallet', text: 'Try paying in a chat or with Buy now, using demo money with no real value.' },
   { icon: UserCheck, tone: 'bg-green-50 text-green-700', title: 'Safe accounts', text: 'Student ID check at sign-up, login locks after wrong passwords, and admins who act on reports.' },

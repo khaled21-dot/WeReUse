@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Settings2, Sparkles, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Settings2, Trash2, X } from 'lucide-react';
+import ReUseAiMark from '../components/ai/ReUseAiMark';
 import ModerationPanel from '../components/ModerationPanel';
 import { ACCOUNT_STATUS } from '../utils/support';
 import StatusBadge from '../components/StatusBadge';
@@ -622,7 +623,7 @@ function ReuseAiPanel({ student }) {
   return (
     <section className="rounded-xl border border-violet-200 bg-violet-50/50 p-4" aria-labelledby="ai-title">
       <h3 id="ai-title" className="inline-flex flex-wrap items-center gap-2 font-bold text-violet-900">
-        <Sparkles className="h-4 w-4" aria-hidden="true" />
+        <ReUseAiMark className="h-5 w-5" />
         ReUse AI ID check
         {student.aiConfidence != null && <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-violet-800">{student.aiConfidence}% confident</span>}
       </h3>

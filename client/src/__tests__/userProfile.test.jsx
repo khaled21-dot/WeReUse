@@ -137,3 +137,17 @@ describe('admin: blocking a student', () => {
     await waitFor(() => expect(adminApi.moderate).toHaveBeenCalledWith('s1', { action: 'ban', reason: 'Repeated scams', reportId: 'rep1' }));
   });
 });
+
+describe("admin: another admin's marketplace account", () => {
+  it('hides the internal e-mail and the block / remove buttons, and points to the Admins page', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeAdmin() }));
+    userApi.profile.mockImplementation(() =>
+      ok(profileData({ isAdmin: true, email: 'staff-abc@admin.wereuse.local', walletBalance: 1000, reportCount: 0, status: 'active' }, { canRate: false, canReport: false }))
+    );
+    renderApp('/users/s1');
+    const box = await screen.findByRole('region', { name: 'Admin' });
+    expect(within(box).queryByText(/admin\.wereuse\.local/)).not.toBeInTheDocument();
+    expect(within(box).queryByRole('button', { name: 'Block temporarily' })).not.toBeInTheDocument();
+    expect(within(box).getByRole('link', { name: 'Admins page' })).toHaveAttribute('href', '/admin/admins');
+  });
+});
