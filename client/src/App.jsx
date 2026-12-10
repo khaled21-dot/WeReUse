@@ -1,6 +1,8 @@
 import { Outlet, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import SessionWarning from './components/SessionWarning';
+import SellFab from './components/SellFab';
 import { GuestRoute, ProtectedRoute } from './components/RouteGuards';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -24,6 +26,8 @@ import AdminComplaints from './pages/AdminComplaints';
 import AdminReports from './pages/AdminReports';
 import UserProfile from './pages/UserProfile';
 import AdminAi from './pages/AdminAi';
+import AdminTeam from './pages/AdminTeam';
+import AdminMessages from './pages/AdminMessages';
 import { AboutPage, ContactPage } from './pages/SitePages';
 import NotFound from './pages/NotFound';
 import ForgotPassword from './pages/ForgotPassword';
@@ -48,6 +52,8 @@ function Layout() {
         </main>
         <Footer />
       </div>
+      <SellFab />
+      <SessionWarning />
     </>
   );
 }
@@ -225,6 +231,22 @@ export default function App() {
           element={
             <ProtectedRoute roles={['admin']}>
               <AdminReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/admins"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <AdminTeam />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/messages"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <AdminMessages />
             </ProtectedRoute>
           }
         />

@@ -31,6 +31,7 @@ const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
 const { isWeakPassword } = require('../src/utils/weakPasswords');
 const { pageSecurityHeaders } = require('../src/utils/securityHeaders');
 const sanitize = require('../src/middleware/sanitize');
+const { loginAdmin } = require('./adminLogin');
 
 const STRONG = 'Lantern-Orbit-58';
 const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
@@ -78,7 +79,7 @@ describe('weak passwords', () => {
 
   it('an account that logs in with one must change it first - nothing else works until then', async () => {
     const agent = request.agent(app);
-    const login = await agent.post('/api/auth/login').send({ email: 'admin@wereuse.com', password: 'Admin@12345' });
+    const login = await loginAdmin(agent, 'admin@wereuse.com', 'Admin@12345');
     assert.equal(login.status, 200);
     assert.equal(login.body.data.user.mustChangePassword, true);
 

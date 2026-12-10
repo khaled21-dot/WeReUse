@@ -19,7 +19,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
             <Wordmark className="text-2xl" />
           </div>
           <p className="mt-10 max-w-md text-4xl font-bold leading-[1.12] tracking-tight text-ink">Trade with students you can trust.</p>
-          <p className="mt-4 max-w-md text-lg text-ink-soft">A campus-only marketplace for Daffodil International University. Everyone here has shown a real student ID.</p>
+          <p className="mt-4 max-w-md text-lg text-ink-soft">A campus-only marketplace for students. Everyone here has shown a real student ID.</p>
         </div>
         <ul className="relative mt-12 space-y-5">
           {POINTS.map(({ icon: Icon, tone, title: t, text }) => (

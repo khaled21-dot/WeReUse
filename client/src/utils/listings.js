@@ -107,7 +107,7 @@ export function validateListingForm(v, photos) {
 }
 
 /** The multipart body for POST /api/listings and PATCH /api/listings/:id (keep = current photos to keep, when editing). */
-export function buildListingFormData(v, photos, keep) {
+export function buildListingFormData(v, photos, keep, pickupSpots) {
   const fd = new FormData();
   fd.append('title', v.title.trim());
   fd.append('description', v.description.trim());
@@ -121,6 +121,7 @@ export function buildListingFormData(v, photos, keep) {
     fd.append('usedUnit', v.usedUnit);
   }
   if (keep) fd.append('keepImages', JSON.stringify(keep));
+  if (pickupSpots) fd.append('pickupSpots', JSON.stringify(pickupSpots)); // ids of my pickup locations for this item
   photos.forEach((file) => fd.append('images', file));
   return fd;
 }

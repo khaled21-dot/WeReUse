@@ -32,6 +32,7 @@ const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
 const { lastCodeFor } = require('../src/utils/mailer');
 const { setReader } = require('../src/utils/autoVerify/idReader');
 const { whenIdle } = require('../src/utils/autoVerify/service');
+const { loginAdmin } = require('./adminLogin');
 
 const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 
@@ -85,7 +86,7 @@ before(async () => {
     idCardImageUrl: file,
   });
   const agent = request.agent(app);
-  assert.equal((await agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@12345' })).status, 200);
+  assert.equal((await loginAdmin(agent, 'admin@example.com', 'Admin@12345')).status, 200);
   admin = { agent, id: String(doc._id) };
 });
 

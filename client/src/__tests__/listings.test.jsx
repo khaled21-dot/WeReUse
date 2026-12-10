@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('../api', () => import('../test/apiMock.js'));
 
-import { authApi, categoryApi, chatApi, listingApi, ok, ratingApi, resetApiMocks } from '../test/apiMock.js';
+import { authApi, categoryApi, chatApi, listingApi, ok, pickupApi, ratingApi, resetApiMocks } from '../test/apiMock.js';
 import { makeUser, renderApp } from '../test/helpers.jsx';
 
 const listing = {
@@ -79,5 +79,63 @@ describe('editing an item', () => {
     expect(id).toBe('l1');
     expect(form.get('price')).toBe('280');
     expect(form.get('keepImages')).toBe(JSON.stringify(['a.jpg']));
+  });
+});
+
+describe('pickup location', () => {
+  const gate = { id: 'p1', label: 'Library gate', details: 'After 2pm', lat: 23.87, lng: 90.32, accuracy: null, address: '' };
+  const canteen = { id: 'p2', label: 'Canteen', details: '', lat: null, lng: null, accuracy: null, address: '' };
+
+  it('the item page shows where to collect the item', async () => {
+    listingApi.get.mockImplementation(() => ok({ listing: { ...listing, pickupLocations: [gate] } }));
+    renderApp('/listings/l1');
+    expect(await screen.findByRole('heading', { name: 'Pickup location' })).toBeInTheDocument();
+    expect(screen.getByText('Library gate')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in map' })).toHaveAttribute('href', expect.stringContaining('mlat=23.87'));
+  });
+
+  it('the item form: all my spots are ticked; I untick one and it is sent with the item', async () => {
+    const user = userEvent.setup();
+    categoryApi.listActive.mockImplementation(() => ok({ categories: [{ id: 'c1', name: 'Home' }] }));
+    pickupApi.list.mockImplementation(() => ok({ pickupLocations: [gate, canteen] }));
+    listingApi.update.mockImplementation(() => ok({ listing: { ...listing, isMine: true } }));
+    listingApi.get.mockImplementation(() => ok({ listing: { ...listing, isMine: true, pickupSpotIds: [] } }));
+
+    renderApp('/listings/l1/edit');
+    expect(await screen.findByRole('group', { name: 'Pickup location' })).toBeInTheDocument();
+    const gateBox = await screen.findByRole('checkbox', { name: /Library gate/ });
+    const canteenBox = screen.getByRole('checkbox', { name: /Canteen/ });
+    expect(gateBox).toBeChecked();
+    expect(canteenBox).toBeChecked();
+
+    await user.click(canteenBox);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(listingApi.update).toHaveBeenCalled());
+    expect(listingApi.update.mock.calls[0][1].get('pickupSpots')).toBe(JSON.stringify(['p1']));
+  });
+
+  it('at least one spot must stay ticked; a new spot can be added from the form and is ticked', async () => {
+    const user = userEvent.setup();
+    categoryApi.listActive.mockImplementation(() => ok({ categories: [{ id: 'c1', name: 'Home' }] }));
+    pickupApi.list.mockImplementation(() => ok({ pickupLocations: [gate] }));
+    pickupApi.add.mockImplementation(() => ok({ pickupLocations: [gate, { ...canteen, id: 'p9' }] }));
+    listingApi.get.mockImplementation(() => ok({ listing: { ...listing, isMine: true, pickupSpotIds: ['p1'] } }));
+    listingApi.update.mockImplementation(() => ok({ listing: { ...listing, isMine: true } }));
+
+    renderApp('/listings/l1/edit');
+    await user.click(await screen.findByRole('checkbox', { name: /Library gate/ }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Choose at least one pickup location')).toBeInTheDocument();
+    expect(listingApi.update).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Add a new pickup location' }));
+    await user.type(screen.getByLabelText('Place'), 'Canteen{Enter}'); // Enter adds the place, it does not submit the item
+    expect(pickupApi.add).toHaveBeenCalledWith({ label: 'Canteen', details: '' });
+    expect(listingApi.update).not.toHaveBeenCalled();
+    expect(await screen.findByRole('checkbox', { name: /Canteen/ })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(listingApi.update).toHaveBeenCalled());
+    expect(listingApi.update.mock.calls[0][1].get('pickupSpots')).toBe(JSON.stringify(['p9']));
   });
 });

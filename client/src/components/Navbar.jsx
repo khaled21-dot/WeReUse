@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Menu, Plus, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, MessageCircle, MessagesSquare, Plus, X } from 'lucide-react';
 import Logo from './Logo';
 import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
@@ -11,6 +11,7 @@ import { useToast } from '../context/ToastContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { homeFor } from '../utils/format';
 import useSupportUnread from './support/useSupportUnread';
+import useAdminChatUnread from './adminChat/useAdminChatUnread';
 
 const linkClass = ({ isActive }) =>
   `relative rounded-lg px-3 py-2 text-[15px] font-semibold transition-colors ${isActive ? 'text-blue-700' : 'text-ink-soft hover:text-ink'}`;
@@ -36,6 +37,51 @@ function MessagesLink({ className, underline = false }) {
           )}
           {underline && <Underline isActive={isActive} />}
         </>
+      )}
+    </NavLink>
+  );
+}
+
+/** The message icon next to the notification bell: opens Messages, with the unread count */
+function MessagesIcon() {
+  const { unread } = useRealtime();
+  return (
+    <NavLink
+      to="/messages"
+      end
+      className={({ isActive }) =>
+        `relative rounded-lg p-2 hover:bg-blue-50 hover:text-ink ${isActive ? 'bg-blue-50 text-blue-700' : 'text-ink-soft'}`
+      }
+      aria-label={unread > 0 ? `Messages, ${unread} unread` : 'Messages'}
+      title="Messages"
+    >
+      <MessageCircle className="h-5 w-5" aria-hidden="true" />
+      {unread > 0 && (
+        <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white" aria-hidden="true">
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+/** Admins only: their private chats with other admins, with the unread count */
+function AdminMessagesIcon() {
+  const unread = useAdminChatUnread();
+  return (
+    <NavLink
+      to="/admin/messages"
+      className={({ isActive }) =>
+        `relative rounded-lg p-2 hover:bg-blue-50 hover:text-ink ${isActive ? 'bg-gold-50 text-gold-900' : 'text-ink-soft'}`
+      }
+      aria-label={unread > 0 ? `Admin messages, ${unread} unread` : 'Admin messages'}
+      title="Admin messages"
+    >
+      <MessagesSquare className="h-5 w-5" aria-hidden="true" />
+      {unread > 0 && (
+        <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold-600 px-1 text-[10px] font-bold text-white" aria-hidden="true">
+          {unread > 9 ? '9+' : unread}
+        </span>
       )}
     </NavLink>
   );
@@ -88,6 +134,7 @@ const ADMIN_LINKS = [
   { to: '/admin/complaints', label: 'Complaints' },
   { to: '/admin/reports', label: 'Reports' },
   { to: '/admin/ai', label: 'ReUse AI' },
+  { to: '/admin/admins', label: 'Admins' },
 ];
 
 /** Desktop: the admin pages, in one menu (admins also get every marketplace link) */
@@ -253,6 +300,8 @@ export default function Navbar() {
               </Link>
             )}
             <ThemeToggle />
+            <MessagesIcon />
+            {isAdmin && <AdminMessagesIcon />}
             <NotificationBell refreshKey={user.verificationStatus} />
             {isAdmin && <AdminBadge badge={user.adminBadge} size="sm" className="hidden lg:inline-flex" />}
             <div className="hidden lg:block">

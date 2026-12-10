@@ -24,7 +24,8 @@ const SiteInfo = require('../src/models/SiteInfo');
 const AdminActionLog = require('../src/models/AdminActionLog');
 const { saveIdCard } = require('../src/utils/fileStore');
 const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
-const { DEFAULT_ABOUT } = require('../src/controllers/siteController');
+const { DEFAULT_ABOUT, DEFAULT_VISION } = require('../src/controllers/siteController');
+const { loginAdmin } = require('./adminLogin');
 
 let admin;
 let student;
@@ -38,7 +39,7 @@ before(async () => {
   const file = await saveIdCard(createPlaceholderIdCard(), 'png');
   await Admin.create({ name: 'Site Admin', email: 'site-admin@example.com', phone: '01712345678', passwordHash: await Admin.hashPassword('Admin@12345'), universityRegNumber: 'ADMIN-0101', idCardImageUrl: file });
   admin = request.agent(app);
-  assert.equal((await admin.post('/api/auth/login').send({ email: 'site-admin@example.com', password: 'Admin@12345' })).status, 200);
+  assert.equal((await loginAdmin(admin, 'site-admin@example.com', 'Admin@12345')).status, 200);
   await User.create({ name: 'Plain Student', email: 'plain@example.com', passwordHash: await Admin.hashPassword('Passw0rdOK'), universityRegNumber: '241-35-321', department: 'CSE', batch: '42', idCardImageUrl: file, verificationStatus: 'verified' });
   student = request.agent(app);
   assert.equal((await student.post('/api/auth/login').send({ email: 'plain@example.com', password: 'Passw0rdOK' })).status, 200);
@@ -55,7 +56,8 @@ describe('About and Contact pages', () => {
     const res = await request(app).get('/api/site');
     assert.equal(res.status, 200);
     assert.equal(res.body.data.about, DEFAULT_ABOUT);
-    assert.deepEqual(res.body.data.contact, { email: '', phone: '', address: '', hours: '', note: '' });
+    assert.equal(res.body.data.vision, DEFAULT_VISION);
+    assert.deepEqual(res.body.data.contact, { email: '', phone: '', address: '', hours: '', note: '', facebook: '', twitter: '' });
   });
 
   it('an admin edits both; the change is public straight away and is logged', async () => {
@@ -74,6 +76,48 @@ describe('About and Contact pages', () => {
     assert.equal(cleared.status, 200);
     assert.equal(cleared.body.data.contact.phone, '');
     assert.equal(await SiteInfo.countDocuments(), 1, 'always one document');
+  });
+
+  it('"Our vision": admins write it, leaving it out keeps it, and an empty vision hides the box', async () => {
+    const about = 'WeReUse helps DIU students pass on what they no longer need.';
+    const vision = 'Every useful thing on campus gets a second life.';
+    let res = await admin.put('/api/admin/site').send({ about, vision, contact: CONTACT });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal((await request(app).get('/api/site')).body.data.vision, vision);
+
+    res = await admin.put('/api/admin/site').send({ about, contact: CONTACT }); // an older client: no vision field
+    assert.equal(res.body.data.vision, vision);
+
+    res = await admin.put('/api/admin/site').send({ about, vision: '   ', contact: CONTACT });
+    assert.equal(res.body.data.vision, '');
+    assert.equal((await request(app).get('/api/site')).body.data.vision, '');
+
+    res = await admin.put('/api/admin/site').send({ about, vision: 'x'.repeat(3001), contact: CONTACT });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.errors.vision);
+    assert.equal((await student.put('/api/admin/site').send({ about, vision: 'Mine now', contact: CONTACT })).status, 403);
+  });
+
+  it('Facebook and X (Twitter) links: tidied into full https links, and only those sites are accepted', async () => {
+    const about = 'WeReUse helps DIU students pass on what they no longer need.';
+    const put = (contact) => admin.put('/api/admin/site').send({ about, contact: { ...CONTACT, ...contact } });
+
+    let res = await put({ facebook: 'facebook.com/wereuse', twitter: '@wereuse_bd' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.contact.facebook, 'https://facebook.com/wereuse');
+    assert.equal(res.body.data.contact.twitter, 'https://x.com/wereuse_bd');
+    res = await put({ facebook: 'http://www.facebook.com/groups/wereuse?ref=x', twitter: 'https://twitter.com/wereuse' });
+    assert.equal(res.body.data.contact.facebook, 'https://www.facebook.com/groups/wereuse?ref=x');
+    assert.equal(res.body.data.contact.twitter, 'https://twitter.com/wereuse');
+    assert.equal((await request(app).get('/api/site')).body.data.contact.twitter, 'https://twitter.com/wereuse');
+
+    for (const bad of [{ facebook: 'https://evil.example/facebook.com' }, { facebook: 'javascript:alert(1)' }, { twitter: 'https://x.com.evil.example/a' }, { facebook: 'https://facebook.com/' }, { twitter: 'https://user:pw@x.com/a' }]) {
+      res = await put(bad);
+      assert.equal(res.status, 400, JSON.stringify(bad));
+      assert.ok(res.body.errors[`contact.${Object.keys(bad)[0]}`]);
+    }
+    res = await put({ facebook: '', twitter: '' });
+    assert.equal(res.body.data.contact.facebook, '');
   });
 
   it('only admins can edit, and the fields are checked', async () => {

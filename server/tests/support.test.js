@@ -26,6 +26,7 @@ const SupportThread = require('../src/models/SupportThread');
 const SupportMessage = require('../src/models/SupportMessage');
 const { saveIdCard } = require('../src/utils/fileStore');
 const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
+const { loginAdmin } = require('./adminLogin');
 
 let admin;
 let admin2;
@@ -34,7 +35,7 @@ let other;
 
 async function loginAs(email, password) {
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/login').send({ email, password });
+  const res = await loginAdmin(agent, email, password); // also fine for students (one step)
   assert.equal(res.status, 200, JSON.stringify(res.body));
   return agent;
 }

@@ -7,7 +7,8 @@ import Alert from '../components/Alert';
 import PhotoPicker from '../components/PhotoPicker';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { categoryApi, listingApi } from '../api';
+import { categoryApi, listingApi, pickupApi } from '../api';
+import ListingPickupField from '../components/ListingPickupField';
 import { parseApiError } from '../api/client';
 import { CONDITION_OPTIONS, MAX_PHOTOS, TYPE_OPTIONS, UNIT_OPTIONS, buildListingFormData, imageUrl, validateListingForm } from '../utils/listings';
 
@@ -101,6 +102,9 @@ export default function NewListing() {
   const [kept, setKept] = useState([]); // editing: current photo file names that stay
   const [loadState, setLoadState] = useState(editing ? 'loading' : 'ready'); // loading | ready | error
   const [loadError, setLoadError] = useState('');
+  const [spots, setSpots] = useState(null); // my saved pickup locations (null = loading)
+  const [spotsError, setSpotsError] = useState('');
+  const [pickupSpots, setPickupSpots] = useState(null); // ticked ids (null = not decided yet: tick all when loaded)
 
   // editing: load the item and fill the form
   useEffect(() => {
@@ -118,6 +122,7 @@ export default function NewListing() {
         }
         setValues(toValues(l));
         setKept(l.images);
+        if (l.pickupSpotIds && l.pickupSpotIds.length) setPickupSpots(l.pickupSpotIds);
         setLoadState('ready');
       })
       .catch((err) => {
@@ -131,6 +136,20 @@ export default function NewListing() {
   }, [editing, id]);
 
   const verified = user.role === 'admin' || user.verificationStatus === 'verified'; // admins sell too
+
+  // my pickup locations; a new item can be collected at all of them until the seller unticks some
+  useEffect(() => {
+    pickupApi
+      .list()
+      .then((res) => setSpots(res.data.data.pickupLocations))
+      .catch((err) => {
+        setSpots([]);
+        setSpotsError(parseApiError(err).message);
+      });
+  }, []);
+  useEffect(() => {
+    if (spots && loadState === 'ready') setPickupSpots((cur) => (cur === null ? spots.map((p) => p.id) : cur.filter((id) => spots.some((p) => p.id === id))));
+  }, [spots, loadState]);
 
   useEffect(() => {
     categoryApi
@@ -155,22 +174,27 @@ export default function NewListing() {
     if (submitting) return;
 
     const found = validateListingForm(values, [...kept, ...photos]);
+    if (spots && spots.length > 0 && pickupSpots && pickupSpots.length === 0) found.pickupSpots = 'Choose at least one pickup location';
     if (Object.keys(found).length) {
       setPhotoProblem('');
       return showErrors(found, 'Please fix the highlighted fields.');
     }
 
+    // the ticked spots (left out if my spots could not be loaded, so an edit keeps the old choice)
+    const chosenSpots = spots && !spotsError && pickupSpots ? pickupSpots : undefined;
     setSubmitting(true);
     setFormError('');
     try {
       const res = editing
-        ? await listingApi.update(id, buildListingFormData(values, photos, kept))
-        : await listingApi.create(buildListingFormData(values, photos));
+        ? await listingApi.update(id, buildListingFormData(values, photos, kept, chosenSpots))
+        : await listingApi.create(buildListingFormData(values, photos, undefined, chosenSpots));
       toast.success(editing ? 'Your item was updated.' : 'Your item is now listed.');
       return navigate(`/listings/${res.data.data.listing.id}`);
     } catch (err) {
       const parsed = parseApiError(err);
-      const fieldErrors = parsed.fieldErrors || {};
+      const fieldErrors = { ...(parsed.fieldErrors || {}) };
+      const spotKey = Object.keys(fieldErrors).find((k) => k.startsWith('pickupSpots'));
+      if (spotKey) fieldErrors.pickupSpots = fieldErrors[spotKey];
       return showErrors(fieldErrors, Object.keys(fieldErrors).length ? 'Please fix the highlighted fields.' : parsed.message);
     } finally {
       setSubmitting(false);
@@ -365,6 +389,18 @@ export default function NewListing() {
             <p className="mt-1.5 text-[13px] font-medium text-coral-600">You can have up to {MAX_PHOTOS} photos in total. Remove some.</p>
           )}
         </div>
+
+        <ListingPickupField
+          spots={spots}
+          onSpotsChange={setSpots}
+          selected={pickupSpots || []}
+          onChange={(next) => {
+            setPickupSpots(next);
+            setErrors((e) => (e.pickupSpots ? { ...e, pickupSpots: undefined } : e));
+          }}
+          error={errors.pickupSpots}
+          loadError={spotsError}
+        />
 
         <div className="flex flex-wrap gap-3 border-t border-line pt-5">
           <button type="submit" disabled={submitting || noCategories} className="btn btn-primary">

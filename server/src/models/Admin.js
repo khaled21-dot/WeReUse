@@ -75,6 +75,17 @@ const adminSchema = new Schema(
       attempts: { type: Number, default: 0 },
       sentAt: { type: Date, default: null },
     },
+    // Login step 2: the 6-digit code e-mailed after the right password (only a keyed hash is stored).
+    // `nonce` ties it to one login ticket; `weakPassword` is remembered from step 1 (the password itself is not).
+    loginCode: {
+      codeHash: { type: String, default: null },
+      expiresAt: { type: Date, default: null },
+      attempts: { type: Number, default: 0 },
+      sentAt: { type: Date, default: null },
+      resends: { type: Number, default: 0 },
+      nonce: { type: String, default: null },
+      weakPassword: { type: Boolean, default: false },
+    },
   },
   {
     timestamps: true,
@@ -86,6 +97,7 @@ const adminSchema = new Schema(
         ret.pendingEmail = (ret.emailChange && ret.emailChange.newEmail) || null;
         delete ret.emailChange;
         delete ret.passwordReset;
+        delete ret.loginCode;
         delete ret.regKey;
         delete ret.passwordChangedAt;
         delete ret.idCardImageUrl;

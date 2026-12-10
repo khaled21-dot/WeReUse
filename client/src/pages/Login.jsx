@@ -5,7 +5,8 @@ import AuthLayout from '../components/AuthLayout';
 import TextField from '../components/TextField';
 import PasswordField from '../components/PasswordField';
 import Alert from '../components/Alert';
-import { useAuth } from '../context/AuthContext';
+import EmailCodeForm from '../components/EmailCodeForm';
+import { takeLogoutReason, useAuth } from '../context/AuthContext';
 import { useE2EE } from '../context/E2EEContext';
 import { useToast } from '../context/ToastContext';
 import { parseApiError } from '../api/client';
@@ -13,7 +14,7 @@ import { validateEmail } from '../utils/validators';
 import { firstName } from '../utils/format';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, verifyLoginCode, resendLoginCode } = useAuth();
   const { unlock } = useE2EE();
   const toast = useToast();
 
@@ -24,6 +25,8 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(null); // too many wrong passwords: logins paused until then
   const [now, setNow] = useState(Date.now());
+  const [codeStep, setCodeStep] = useState(null); // admins: { ticket, email, expiresInMinutes, resendAfterSeconds }
+  const [logoutReason] = useState(takeLogoutReason); // e.g. "logged out after 30 minutes without activity"
 
   // the countdown while logins are paused
   useEffect(() => {
@@ -43,6 +46,12 @@ export default function Login() {
       ? `${Math.floor(secondsLeft / 3600)}h ${String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0')}m`
       : `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
+  const welcome = (user) => {
+    toast.success(`Welcome back, ${firstName(user.name)}.`);
+    // unlock (or set up) end-to-end encrypted chat with the password just typed - in the background
+    unlock(password, user.marketplaceId || user.id).catch(() => {});
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -61,10 +70,12 @@ export default function Login() {
     setSubmitting(true);
     try {
       // On success the user becomes logged in and <GuestRoute> redirects to the right page.
-      const user = await login(email.trim(), password);
-      toast.success(`Welcome back, ${firstName(user.name)}.`);
-      // unlock (or set up) end-to-end encrypted chat with the password just typed - in the background
-      unlock(password, user.marketplaceId || user.id).catch(() => {});
+      const result = await login(email.trim(), password);
+      if (result.codeRequired) {
+        setCodeStep(result); // admins: a code was e-mailed; the password stays here to unlock chat afterwards
+        return;
+      }
+      welcome(result);
     } catch (err) {
       const parsed = parseApiError(err);
       setFormError(parsed.message);
@@ -77,6 +88,40 @@ export default function Login() {
       setSubmitting(false);
     }
   };
+
+  if (codeStep) {
+    return (
+      <AuthLayout title="Check your email" subtitle="Admin accounts confirm every login with a code sent to the admin's email address.">
+        <EmailCodeForm
+          email={codeStep.email}
+          expiresInMinutes={codeStep.expiresInMinutes}
+          initialCooldown={codeStep.resendAfterSeconds}
+          submitLabel="Log in"
+          onVerify={async (code) => {
+            try {
+              welcome(await verifyLoginCode(codeStep.ticket, code));
+            } catch (err) {
+              const parsed = parseApiError(err);
+              // the login attempt has ended (too many wrong codes, expired): start again with the password
+              if (parsed.code === 'LOGIN_CODE_EXPIRED' || parsed.code === 'TOO_MANY_ATTEMPTS') {
+                setCodeStep(null);
+                setPassword('');
+                setFormError(parsed.message);
+                return;
+              }
+              throw err;
+            }
+          }}
+          onResend={() => resendLoginCode(codeStep.ticket)}
+          onBack={() => {
+            setCodeStep(null);
+            setPassword('');
+          }}
+          backLabel="Back to login"
+        />
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -92,6 +137,7 @@ export default function Login() {
       }
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
+        {logoutReason && !formError && <Alert variant="info">{logoutReason}</Alert>}
         {formError && (
           <Alert variant="error" title={lockedUntil ? `Try again in ${countdown}` : undefined}>
             {formError}

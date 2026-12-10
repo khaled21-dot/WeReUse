@@ -4,7 +4,7 @@ const { isWeakPassword } = require('./weakPasswords');
 const AppError = require('./AppError');
 const { LISTING_TYPES, CONDITIONS, USED_UNITS, LISTING_STATUSES, MAX_PRICE } = require('./listingConstants');
 const { MAX_MESSAGE_LENGTH, MAX_EXCHANGE_ITEM_LENGTH, OFFER_KINDS, OFFER_ACTIONS } = require('./chatConstants');
-const { MAX_WALLET_ADJUSTMENT } = require('./paymentConstants');
+const { MAX_WALLET_ADJUSTMENT, MAX_PICKUP_LOCATIONS } = require('./paymentConstants');
 const {
   MAX_RATING_COMMENT,
   COMPLAINT_CATEGORIES,
@@ -19,8 +19,7 @@ const REG_RE = /^[A-Z0-9][A-Z0-9\-/]{4,24}$/;
 const REG_MESSAGE = 'Use 5-25 letters, numbers, "-" or "/" (example: 111-11-111)';
 
 const text = (label) => ({
-  required_error: `${label} is required`,
-  invalid_type_error: `${label} must be text`,
+  error: (issue) => (issue.input === undefined ? `${label} is required` : `${label} must be text`),
 });
 
 const email = z
@@ -122,6 +121,10 @@ const resetPasswordSchema = z
   })
   .refine((d) => d.newPassword === d.confirmPassword, { message: 'Passwords do not match', path: ['confirmPassword'] });
 const emailOnlySchema = z.object({ email });
+// Admin login step 2: the ticket from step 1 (+ the e-mailed code)
+const loginTicket = z.string(text('Login ticket')).trim().min(1, 'Please log in again').max(2000);
+const adminLoginCodeSchema = z.object({ ticket: loginTicket, code: sixDigitCode });
+const adminLoginTicketSchema = z.object({ ticket: loginTicket });
 
 // ---- end-to-end encrypted chat ----
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -190,14 +193,44 @@ const categoryName = z
   .min(2, 'Category name must be at least 2 characters')
   .max(50, 'Category name is too long (50 characters maximum)')
   .regex(/^[\p{L}\p{N}][\p{L}\p{N}\s&,.'()/+-]*$/u, "Use letters, numbers, spaces and & , . ' ( ) / + - only");
-const isActive = z.boolean({ invalid_type_error: 'isActive must be true or false' });
+const isActive = z.boolean({ error: 'isActive must be true or false' });
 
 const createCategorySchema = z.object({ name: categoryName, isActive: isActive.optional() });
 const updateCategorySchema = z.object({ name: categoryName.optional(), isActive: isActive.optional() });
 // The About and Contact pages (admins). Empty contact fields are simply not shown.
 const optionalText = (label, max) => z.string(text(label)).trim().max(max, `${label} is too long (${max} characters maximum)`).default('');
+// A link to a social media page: "facebook.com/wereuse", "https://www.facebook.com/wereuse" or (for X) "@wereuse".
+// Stored as a full https link; only the given sites are accepted, so the icons can never point elsewhere.
+const socialLink = (label, hosts, handleBase) =>
+  z
+    .string(text(label))
+    .trim()
+    .max(300, `${label} link is too long`)
+    .transform((v, ctx) => {
+      if (!v) return '';
+      let raw = v;
+      if (handleBase && /^@[A-Za-z0-9_]{1,30}$/.test(raw)) raw = `${handleBase}${raw.slice(1)}`;
+      if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+      let url;
+      try {
+        url = new URL(raw);
+      } catch {
+        url = null;
+      }
+      const host = url ? url.hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.)/, '') : '';
+      if (!url || !hosts.includes(host) || url.pathname.replace(/\/+$/, '') === '' || url.username || url.password) {
+        ctx.addIssue({ code: 'custom', message: `Enter a link to a ${label} page, for example https://${hosts[0]}/wereuse` });
+        return z.NEVER;
+      }
+      url.protocol = 'https:';
+      return url.toString();
+    })
+    .default('');
+
 const siteInfoSchema = z.object({
   about: z.string(text('About text')).trim().min(20, 'Write at least a sentence about WeReUse').max(5000, 'About text is too long (5000 characters maximum)'),
+  // left out = unchanged; empty = the "Our vision" box is hidden
+  vision: z.string(text('Vision')).trim().max(3000, 'Vision is too long (3000 characters maximum)').optional(),
   contact: z
     .object({
       email: z
@@ -211,6 +244,8 @@ const siteInfoSchema = z.object({
       address: optionalText('Address', 300),
       hours: optionalText('Office hours', 200),
       note: optionalText('Note', 1000),
+      facebook: socialLink('Facebook', ['facebook.com', 'fb.com']),
+      twitter: socialLink('X (Twitter)', ['x.com', 'twitter.com'], 'https://x.com/'),
     })
     .default({}),
 });
@@ -252,13 +287,13 @@ const wholeNumber = (label, min, max) =>
   z.preprocess(
     emptyToUndefined,
     z.coerce
-      .number({ invalid_type_error: `${label} must be a number` })
+      .number({ error: `${label} must be a number` })
       .int(`${label} must be a whole number`)
       .min(min, `${label} must be at least ${min}`)
       .max(max, `${label} must be at most ${max.toLocaleString('en-US')}`)
       .optional()
   );
-const choice = (values, message) => z.enum(values, { errorMap: () => ({ message }) });
+const choice = (values, message) => z.enum(values, { error: message });
 
 // Body of POST /api/listings (multipart: these text fields + up to 5 files named "images")
 const createListingSchema = z
@@ -280,6 +315,19 @@ const createListingSchema = z
     condition: choice(CONDITIONS, 'Choose the condition of the item'),
     usedValue: wholeNumber('Used time', 1, 99),
     usedUnit: z.preprocess(emptyToUndefined, choice(USED_UNITS, 'Choose days, weeks, months or years').optional()),
+    // the seller's pickup locations for this item: a JSON list of ids (multipart sends text). Left out = unchanged.
+    pickupSpots: z.preprocess(
+      (v) => {
+        if (v === undefined || v === '') return undefined;
+        if (typeof v !== 'string') return v;
+        try {
+          return JSON.parse(v);
+        } catch {
+          return v;
+        }
+      },
+      z.array(objectId('Pickup location'), { error: 'Choose valid pickup locations' }).max(MAX_PICKUP_LOCATIONS, 'Too many pickup locations').optional()
+    ),
   })
   .superRefine((d, ctx) => {
     if (d.listingType === 'sell' && d.price === undefined) {
@@ -304,6 +352,7 @@ const createListingSchema = z
     exchangeFor: d.listingType === 'exchange' ? d.exchangeFor : '',
     condition: d.condition,
     usedFor: d.condition === 'new' ? null : { value: d.usedValue, unit: d.usedUnit },
+    ...(d.pickupSpots !== undefined ? { pickupSpots: [...new Set(d.pickupSpots)] } : {}),
   }));
 
 // Query string of GET /api/listings (search + filters). condition is a comma list: "good,like_new"
@@ -333,7 +382,7 @@ const listListingsSchema = z
   });
 
 const mineListingsSchema = z.object({ status: z.enum(['all', ...LISTING_STATUSES]).default('all') });
-const listingStatusSchema = z.object({ status: z.enum(LISTING_STATUSES, { errorMap: () => ({ message: 'Status must be available or closed' }) }) });
+const listingStatusSchema = z.object({ status: z.enum(LISTING_STATUSES, { error: 'Status must be available or closed' }) });
 
 // ---- chat (conversations, messages and offers) ----
 // Plain text only: no control characters, and no more than one blank line in a row.
@@ -436,7 +485,7 @@ const supportMessagesQuerySchema = z.object({
   before: z.preprocess(emptyToUndefined, objectId('Message').optional()),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
-const supportStatusSchema = z.object({ status: z.enum(['open', 'closed'], { errorMap: () => ({ message: 'Choose open or closed' }) }) });
+const supportStatusSchema = z.object({ status: z.enum(['open', 'closed'], { error: 'Choose open or closed' }) });
 
 const pickupLocationSchema = withSpot(
   z.object({
@@ -497,7 +546,7 @@ const keepImagesSchema = z.preprocess(
       return null;
     }
   },
-  z.array(z.string().max(100), { invalid_type_error: 'Invalid photo list' }).max(5, 'You can keep up to 5 photos')
+  z.array(z.string().max(100), { error: 'Invalid photo list' }).max(5, 'You can keep up to 5 photos')
 );
 
 const ordersQuerySchema = z.object({
@@ -507,7 +556,7 @@ const ordersQuerySchema = z.object({
 // 1-5 stars + optional comment: rating a student from their profile, or the seller after a purchase
 const ratingSchema = z.object({
   stars: z.coerce
-    .number({ invalid_type_error: 'Choose 1 to 5 stars' })
+    .number({ error: 'Choose 1 to 5 stars' })
     .int('Choose 1 to 5 stars')
     .min(1, 'Choose 1 to 5 stars')
     .max(5, 'Choose 1 to 5 stars'),
@@ -518,7 +567,7 @@ const rateOrderSchema = ratingSchema;
 const walletAdjustSchema = z.object({
   type: choice(['credit', 'debit'], 'Choose add or remove'),
   amount: z.coerce
-    .number({ invalid_type_error: 'Amount must be a number' })
+    .number({ error: 'Amount must be a number' })
     .int('Amount must be a whole number of taka')
     .min(1, 'Amount must be at least 1')
     .max(MAX_WALLET_ADJUSTMENT, `Amount must be at most ${MAX_WALLET_ADJUSTMENT.toLocaleString('en-US')}`),
@@ -573,7 +622,7 @@ const moderateUserSchema = z
     days: z.preprocess(
       emptyToUndefined,
       z.coerce
-        .number({ invalid_type_error: 'Days must be a number' })
+        .number({ error: 'Days must be a number' })
         .int('Days must be a whole number')
         .min(1, 'Block for at least 1 day')
         .max(MAX_SUSPENSION_DAYS, `Block for at most ${MAX_SUSPENSION_DAYS} days`)
@@ -620,6 +669,8 @@ module.exports = {
   forgotPasswordSchema,
   resetPasswordSchema,
   emailOnlySchema,
+  adminLoginCodeSchema,
+  adminLoginTicketSchema,
   updateStudentProfileSchema,
   updateAdminProfileSchema,
   changePasswordSchema,

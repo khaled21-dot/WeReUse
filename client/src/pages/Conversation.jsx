@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CheckCheck, ImageOff, Loader2, Lock, MapPin, Send, ShieldCheck, Tag, UserRound, Wallet, WifiOff } from 'lucide-react';
 import Alert from '../components/Alert';
 import Spinner from '../components/Spinner';
-import Avatar from '../components/chat/Avatar';
+import AvatarLink from '../components/chat/AvatarLink';
 import OfferCard from '../components/chat/OfferCard';
 import OfferForm from '../components/chat/OfferForm';
 import UnlockChat from '../components/chat/UnlockChat';
@@ -374,7 +374,7 @@ export default function Conversation() {
       {/* who + which item */}
       <header className="mt-3 rounded-xl border border-line bg-surface p-3.5">
         <div className="flex items-center gap-3">
-          <Avatar name={other.name} src={other.avatar} />
+          <AvatarLink to={`/users/${other.id}`} name={other.name} src={other.avatar} />
           <div className="min-w-0 flex-1">
             <h1 className="flex flex-wrap items-center gap-2 text-lg font-bold">
               <Link to={`/users/${other.id}`} className="hover:text-blue-700 hover:underline">
@@ -532,7 +532,17 @@ export default function Conversation() {
                 <p className="mx-auto max-w-md rounded-lg bg-surface px-3 py-2 text-center text-[13px] text-ink-soft">{m.text}</p>
               ) : (
                 <div className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''} ${firstOfGroup && i > 0 ? 'pt-1.5' : ''}`}>
-                  {lastOfGroup ? <Avatar name={sender.name} src={sender.avatar} size="sm" /> : <span className="w-8 shrink-0" aria-hidden="true" />}
+                  {lastOfGroup ? (
+                    <AvatarLink
+                      to={mine ? '/profile' : `/users/${other.id}`}
+                      name={sender.name}
+                      label={mine ? 'View your profile' : undefined}
+                      src={sender.avatar}
+                      size="sm"
+                    />
+                  ) : (
+                    <span className="w-8 shrink-0" aria-hidden="true" />
+                  )}
                   <div className="min-w-0 flex-1">
                     {firstOfGroup && (
                       <p className={`mb-0.5 px-1 text-xs font-semibold text-ink-soft ${mine ? 'text-right' : ''}`}>{mine ? 'You' : sender.name}</p>

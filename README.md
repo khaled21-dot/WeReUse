@@ -9,7 +9,7 @@
 
 > The server runs on a free plan, so the first page load after a quiet period can take up to a minute while it wakes up.
 
-WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations) and ReUse AI**, the project's own price assistant.
+WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations), ReUse AI** (the project's own price assistant) and **admin team tools** (admin list, admin-to-admin messages, removing admins).
 
 ---
 
@@ -44,7 +44,7 @@ ReUse AI trains itself on the first server start (under a second); `npm --prefix
 | Golden Admin badge | A gold badge with the text **Admin** appears in the navbar, the admin profile card and next to the reviewer's name in a student's review panel | design v2 |
 | Create admins | An admin can create another admin (`POST /api/admin/admins`); admins can never sign up through the public form | design v2 |
 | **Make any student an admin** | Any admin can promote any active student from the student's review panel. The student **moves** from `users` to `admins` (same id) and keeps their email, password and ID card; the promoting admin enters the new admin's phone number. Logged as `promote_to_admin` | design v3 |
-| Login / logout / session | JWT in an **httpOnly cookie**, 7-day expiry, server re-checks the account on every request | NFR3 |
+| Login / logout / session | JWT in an **httpOnly cookie**; the session ends after **30 minutes without activity** (section 18). The server re-checks the account on every request | NFR3 |
 | Private ID storage | Files are stored outside any public folder and served only to the owner and admins | NFR4, NFR5 |
 | Retention | The old ID image is deleted when a new one replaces it; a failed sign-up leaves no file behind | NFR13 |
 | Audit trail | Every approve/reject is stored in `adminactionlogs` with the admin id, time and reason. **One admin has many log entries** (`adminId` refers to `admins`). Creating and promoting admins is logged too (`create_admin`, `promote_to_admin`) | auditability |
@@ -99,7 +99,7 @@ All money in this module is **demo money** - nothing real is ever charged.
 |---|---|
 | **Demo wallet** | Every verified student has a wallet balance (`/wallet`) with a full history. New accounts start with `DEMO_STARTING_BALANCE` taka (default 1000, set in `server/.env`) |
 | **Admin: add / remove balance** | `/admin/wallets`: search students, add or remove demo balance with an optional note. A removal can never take a balance below zero. Logged as `wallet_credit` / `wallet_debit`; the student gets a notification |
-| **Pickup locations** | Sellers save up to 5 pickup spots (Orders → Sales tab). Buyers must choose one of them when paying |
+| **Pickup locations** | Sellers save up to 5 pickup spots (Orders → Sales tab) and choose, **per item**, where it can be picked up (when posting or editing it). The item page shows these spots, and buyers must choose one of them when paying |
 | **Buy now** | "Buy now" on an item for sale opens a confirm-and-pay window: price, balance before/after, pickup spot |
 | **Pay in the chat** | The buyer can pay from the conversation. After the seller **accepts a price offer**, the buyer pays the **agreed price**, not the listed one. A "paid" line is posted in the chat |
 | **Safe purchases** | Atomic steps with roll-back: the item is claimed first (only one buyer wins), the buyer is charged only if the balance covers it, then the seller is credited. The paid item closes and cannot be re-opened |
@@ -230,8 +230,50 @@ encrypted (the whole team must read it), and the page says so.
 - **Browser:** Content-Security-Policy (only this site's scripts; no framing), HSTS, nosniff,
   Referrer-Policy and Permissions-Policy on every page (`utils/securityHeaders.js`, `client/vercel.json`),
   helmet on the API.
-- **Rate limits** per network, with at most one trusted proxy so a fake X-Forwarded-For cannot dodge them.
+- **Rate limits** per visitor. Behind the website (Vercel), `client/middleware.js` passes the visitor's real IP to the
+  server with a shared secret (`PROXY_SHARED_SECRET`); the server only believes it when the secret matches,
+  so a fake header cannot dodge the limits. IPv6 addresses are grouped per /64.
 - **Privacy:** encrypted chats, no e-mail addresses in public profiles. Student ID numbers and pickup
   locations only for verified accounts. One-time QR links are hidden from the request log.
-- **Dependencies:** `npm audit` is clean except zod 3 (memory use on huge lists, mitigated by the
-  size caps on every list and body).
+- **Dependencies:** the server's `npm audit` is clean (mongoose 9, zod 4, patched Socket.IO). The website code
+  that visitors download is clean too; the few remaining warnings are in the build/test tools (vite, vitest),
+  which never reach users.
+
+## 18. Admin login code and session timeout
+
+- **Two-step admin login:** after the right password, admins get a **6-digit code by e-mail** and must enter
+  it to finish logging in (expires in 10 minutes, limited wrong tries, can be resent). `ADMIN_LOGIN_EMAIL_CODE`
+  in `server/.env` turns it on or off.
+- **30-minute session timeout:** everyone is logged out after `SESSION_TIMEOUT_MINUTES` (default 30) without
+  activity. A warning appears shortly before, with a **Stay logged in** button. Activity keeps the session going.
+- Code fields show `******` as the hint (sign-up, admin login, forgot password).
+
+## 19. Admin team
+
+| Area | What it does |
+|---|---|
+| **Admins page** | `/admin/admins` (Admin menu → Admins): every admin sees the whole admin team - photo, badge, e-mail, phone, when they became an admin, who added them and their last login. Search by name, e-mail or phone. Passwords, ID cards and registration numbers are never shown |
+| **Admin messages** | Private one-to-one chats between admins (`/admin/messages`), separate from marketplace messages and the support inbox. An icon with a gold unread count sits next to the message icon. Live updates, "Seen", and a **Message** button on every admin card. Students never see them. Not end-to-end encrypted (like the support chat) |
+| **Remove admin** | Any admin can remove **another** admin from the Admins page, after a confirmation with an optional reason. The admin account, its open sessions, its marketplace account (items, chats, wallet), its admin messages and its photos are removed; the audit log keeps its history and records the removal (`remove_admin`). You cannot remove yourself or the last active admin. `npm --prefix server run admin:remove -- <email>` does the same from the command line (add `--yes` to really remove) |
+
+API: `GET /api/admin/admins`, `DELETE /api/admin/admins/:id`, `GET /api/admin/team-chats`, `GET /api/admin/team-chats/unread-count`, `GET /api/admin/team-chats/:adminId`, `POST /api/admin/team-chats/:adminId/messages`, `POST /api/admin/team-chats/:adminId/read`.
+
+## 20. Site pages and everyday extras
+
+- **About page:** an **"Our vision"** box that admins edit, next to the About text.
+- **Contact page:** besides e-mail, phone and address, admins can add **Facebook** and **X (Twitter)** links.
+  Every contact the admins entered also appears as a **clickable icon in the footer**.
+- **Message icon** next to the notification bell, with the unread count.
+- **Notification sound:** a short chime for new notifications, with an **on/off switch** in the notification
+  panel (remembered per browser; only one tab plays it).
+- **Floating "+" button** in the bottom-right corner after login: post an item from any page (hidden where it
+  would cover a chat box or on the item form itself).
+- **Chat avatars** open the person's profile.
+- The home page badge reads **"For students only"**.
+
+## 21. E-mails from the WeReUse Gmail account
+
+Verification codes and other e-mails are sent from the project's own Gmail address with the WeReUse logo,
+through a small **Google Apps Script relay** (`server/gmail-relay/`, setup steps in its README). The server calls
+it with a shared secret (`GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`); if it is not set up or fails, Brevo is
+used as a fallback.

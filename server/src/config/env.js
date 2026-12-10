@@ -60,7 +60,11 @@ module.exports = Object.freeze({
   PORT: int('PORT', 5050),
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/wereuse',
   JWT_SECRET,
-  JWT_EXPIRES_DAYS: int('JWT_EXPIRES_DAYS', 7),
+  // A login ends after this many minutes without activity (clicks, typing, saving...). Background refreshes
+  // (notifications, unread counts) do not count, so an unattended browser is logged out on time.
+  SESSION_TIMEOUT_MINUTES: Math.min(24 * 60, Math.max(5, int('SESSION_TIMEOUT_MINUTES', 30))),
+  // Admins confirm every login with a 6-digit code e-mailed to their address (after the right password)
+  ADMIN_LOGIN_EMAIL_CODE: bool('ADMIN_LOGIN_EMAIL_CODE', true),
   COOKIE_NAME: process.env.COOKIE_NAME || 'wereuse_token',
   CLIENT_URLS: (process.env.CLIENT_URL || 'http://localhost:5173,http://127.0.0.1:5173')
     .split(',')
@@ -70,6 +74,10 @@ module.exports = Object.freeze({
   // E-mail (verification codes). Leave SMTP_HOST empty in development: the code is then printed in this
   // terminal instead of being e-mailed.
   SMTP_HOST: (process.env.SMTP_HOST || '').trim(),
+  // Send through a Gmail account with a Google Apps Script web app (HTTPS, so it works where SMTP is blocked).
+  // The e-mail then really comes from that Gmail address, with its profile photo. See server/gmail-relay/.
+  GMAIL_SCRIPT_URL: (process.env.GMAIL_SCRIPT_URL || '').trim(),
+  GMAIL_SCRIPT_SECRET: (process.env.GMAIL_SCRIPT_SECRET || '').trim(),
   // Brevo HTTPS e-mail API key. When set it is used instead of SMTP (some hosts, e.g. Render free, block SMTP)
   BREVO_API_KEY: (process.env.BREVO_API_KEY || '').trim(),
   SMTP_PORT: int('SMTP_PORT', 587),
@@ -105,6 +113,10 @@ module.exports = Object.freeze({
   // server is also reachable directly (onrender.com), and trusting 2 hops would let a visitor put a fake IP in
   // X-Forwarded-For and slip past every rate limit (e-mail codes, logins, sign-ups).
   TRUST_PROXY: Math.min(1, Math.max(0, int('TRUST_PROXY', 0))),
+  // Shared with the website's Vercel middleware (client/middleware.js), which sends the visitor's real IP
+  // with this key. Without it every visitor coming through the website looks like Vercel's own address, so
+  // the per-IP rate limits would be shared by everybody. Empty = not used.
+  PROXY_SHARED_SECRET: (process.env.PROXY_SHARED_SECRET || '').trim(),
   // Map place search (OpenStreetMap Nominatim, or a compatible server)
   GEOCODER_URL: (process.env.GEOCODER_URL || 'https://nominatim.openstreetmap.org').trim(),
   // Also serve the built React app (client/dist) from this server

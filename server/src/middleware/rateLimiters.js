@@ -1,10 +1,32 @@
 const rateLimit = require('express-rate-limit');
 const { isTest } = require('../config/env');
 
+const net = require('net');
+const { clientIp } = require('../utils/clientIp');
+
+/** The rate-limit key for a visitor: their IP (an IPv6 address counts as its /64 block, which one person
+ *  usually controls whole, so switching addresses inside it does not reset the limit). */
+function ipKey(ip) {
+  if (net.isIPv6(ip) && !ip.startsWith('::ffff:')) {
+    const full = ip.includes('::')
+      ? (() => {
+          const [head, tail] = ip.split('::');
+          const h = head ? head.split(':') : [];
+          const t = tail ? tail.split(':') : [];
+          return [...h, ...Array(8 - h.length - t.length).fill('0'), ...t];
+        })()
+      : ip.split(':');
+    return `${full.slice(0, 4).map((p) => p.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`;
+  }
+  return ip;
+}
+const byIp = (req) => ipKey(clientIp(req));
+
 const make = (windowMs, limit, message, extra = {}) =>
   rateLimit({
     windowMs,
     limit,
+    keyGenerator: byIp, // the visitor's real IP, also through the website (see utils/clientIp.js)
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip: () => isTest,
@@ -64,7 +86,7 @@ exports.listingCreateLimiter = make(
 );
 
 // Chat. Limited per logged-in student (not per network address), so a whole campus on one Wi-Fi is not affected.
-const perStudent = (req) => (req.user ? String(req.user._id) : req.ip);
+const perStudent = (req) => (req.user ? String(req.user._id) : byIp(req));
 
 // Sending messages and offers
 exports.messageLimiter = make(60 * 1000, 40, 'You are sending messages too quickly. Please wait a moment.', { keyGenerator: perStudent });
@@ -90,3 +112,5 @@ exports.geocodeLimiter = make(60 * 1000, 30, 'Too many map searches. Please wait
 
 // Support chat: plenty for a real conversation, not enough to flood the admin team
 exports.supportLimiter = make(10 * 60 * 1000, 30, 'You are sending messages to support very quickly. Please wait a few minutes.');
+
+exports._test = { ipKey, byIp };

@@ -37,13 +37,12 @@ const { postSystemMessage } = require('./chatController');
 const { refreshSellerRating } = require('./ratingController');
 
 const problem = (status, code, message, extra = {}) => new AppError(message, status, { code, ...extra });
+const { presentPickup, spotsForListing } = require('../utils/pickup');
+
 const sameId = (a, b) => String(a) === String(b);
 const PERSON_FIELDS = 'name avatar department batch verificationStatus rating ratingCount';
 
 // ---------- shaping ----------
-const spotOf = (p) =>
-  p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng, accuracy: p.accuracy ?? null, address: p.address || '' } : { lat: null, lng: null, accuracy: null, address: p.address || '' };
-const presentPickup = (p) => ({ id: String(p._id), label: p.label, details: p.details || '', ...spotOf(p) });
 /** An OpenStreetMap link for a spot (put in chat lines, so both sides can open it) */
 const mapLink = (p) => (p.lat != null && p.lng != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=18/${p.lat}/${p.lng}` : '');
 
@@ -181,7 +180,7 @@ exports.checkout = asyncHandler(async (req, res) => {
         balance,
         balanceAfter: balance - amount,
         canAfford: balance >= amount,
-        pickupLocations: (seller.pickupLocations || []).map(presentPickup),
+        pickupLocations: spotsForListing(listing, seller.pickupLocations).map(presentPickup), // the item's spots
       },
     },
   });
@@ -199,9 +198,9 @@ exports.createOrder = asyncHandler(async (req, res) => {
   // A seller's saved spot, or a place the buyer suggests (needed when the seller has not saved any spots)
   const pickup = input.customPickup
     ? { ...input.customPickup, suggestedByBuyer: true }
-    : (seller.pickupLocations || []).find((p) => sameId(p._id, input.pickupLocationId));
+    : spotsForListing(listing, seller.pickupLocations).find((p) => sameId(p._id, input.pickupLocationId));
   if (!pickup) {
-    const message = 'Choose one of the seller’s pickup locations.';
+    const message = 'Choose one of the pickup locations for this item.';
     throw problem(400, 'VALIDATION_ERROR', message, { errors: { pickupLocationId: message } });
   }
   const current = await User.findById(buyer._id).select('walletBalance').lean();

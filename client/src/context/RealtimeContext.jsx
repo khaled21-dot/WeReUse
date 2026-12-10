@@ -11,7 +11,7 @@ import { chatApi } from '../api';
 
 export const RealtimeContext = createContext(null); // exported so tests can provide a fake connection
 const IDLE = { connected: false, unread: 0, subscribe: () => () => {}, refreshUnread: async () => {} };
-const PUSHED = ['message:new', 'offer:updated', 'conversation:read', 'notification:new', 'wallet:update', 'order:new', 'support:message', 'support:update', 'support:read', 'support:status'];
+const PUSHED = ['message:new', 'offer:updated', 'conversation:read', 'notification:new', 'wallet:update', 'order:new', 'support:message', 'support:update', 'support:read', 'support:status', 'adminchat:message', 'adminchat:read', 'adminchat:update'];
 
 export function RealtimeProvider({ children }) {
   const { user } = useAuth();

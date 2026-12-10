@@ -22,7 +22,7 @@ export default function Home() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold text-ink-soft shadow-card">
               <span className="h-2 w-2 rounded-full bg-green-400" aria-hidden="true" />
-              For students of Daffodil International University
+              For students only
             </p>
             <h1 className="mt-5 text-4xl font-bold leading-[1.08] sm:text-5xl lg:text-[3.5rem]">
               Someone on campus needs what <span className="text-blue-600">you're not using.</span>

@@ -140,6 +140,7 @@ export default function ForgotPassword() {
           label="6-digit code"
           inputMode="numeric"
           autoComplete="one-time-code"
+          placeholder="******"
           value={values.code}
           onChange={change('code')}
           error={errors.code}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCheck, Loader2, Send } from 'lucide-react';
 import Avatar from '../chat/Avatar';
+import AvatarLink from '../chat/AvatarLink';
 import { clock, dayLabel, sameDay } from '../../utils/chat';
 
 const MAX = 2000;
@@ -10,7 +11,7 @@ const LOGO = '/logo.png'; // the admin team's avatar is the WeReUse logo
 /**
  * The messages of one support conversation and the box to answer.
  *   viewer   "user" (the student) or "admin"
- *   student  { name, avatar } - shown with the student's messages (their own saved photo)
+ *   student  { id, name, avatar } - shown with the student's messages; the photo opens their profile
  *   onSend(text) -> Promise ; theirReadAt -> "Seen" under my last message
  */
 export default function SupportThreadView({ viewer, student, messages, hasMore, onLoadOlder, loadingOlder, onSend, theirReadAt, placeholder, emptyText, disabled = false }) {
@@ -82,7 +83,13 @@ export default function SupportThreadView({ viewer, student, messages, hasMore, 
                 {fromSupport ? (
                   <Avatar name={SUPPORT_NAME} src={LOGO} size="sm" className="border border-line bg-white p-0.5" />
                 ) : (
-                  <Avatar name={student.name} src={student.avatar} size="sm" />
+                  <AvatarLink
+                    to={viewer === 'admin' && student.id ? `/users/${student.id}` : '/profile'}
+                    name={student.name}
+                    label={viewer === 'admin' ? undefined : 'View your profile'}
+                    src={student.avatar}
+                    size="sm"
+                  />
                 )}
                 <div className="min-w-0 max-w-[80%]">
                   {first && <p className={`mb-0.5 px-1 text-xs font-semibold text-ink-soft ${mine ? 'text-right' : ''}`}>{name}</p>}

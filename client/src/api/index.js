@@ -4,7 +4,9 @@ export const authApi = {
   register: (formData) => api.post('/auth/register', formData),
   verifyEmail: (email, code) => api.post('/auth/verify-email', { email, code }), // step 2: creates the account
   resendCode: (email) => api.post('/auth/resend-code', { email }),
-  login: (body) => api.post('/auth/login', body),
+  login: (body) => api.post('/auth/login', body), // admins: answers { codeRequired, ticket } (step 1 of 2)
+  verifyLoginCode: (ticket, code) => api.post('/auth/login/verify-code', { ticket, code }), // admins: step 2
+  resendLoginCode: (ticket) => api.post('/auth/login/resend-code', { ticket }),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }), //  step 1: e-mails a 6-digit code
@@ -25,6 +27,14 @@ export const siteApi = {
 
 export const adminApi = {
   stats: () => api.get('/admin/stats'),
+  admins: () => api.get('/admin/admins'), // the admin team (every admin can see it)
+  removeAdmin: (adminId, reason) => api.delete(`/admin/admins/${adminId}`, { data: { reason } }), // another admin, never yourself
+  // admin messages: private chats between admins
+  teamChats: () => api.get('/admin/team-chats'),
+  teamUnread: () => api.get('/admin/team-chats/unread-count'),
+  teamChat: (adminId, params) => api.get(`/admin/team-chats/${adminId}`, { params }),
+  teamSend: (adminId, text) => api.post(`/admin/team-chats/${adminId}/messages`, { text }),
+  teamRead: (adminId) => api.post(`/admin/team-chats/${adminId}/read`),
   idCard: (adminId) => api.get(`/admin/id-card/${adminId}`, { responseType: 'blob' }), // the admin's own ID card
   list: (params) => api.get('/admin/verifications', { params }),
   approve: (id) => api.patch(`/admin/verifications/${id}/approve`),

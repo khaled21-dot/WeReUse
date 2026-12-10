@@ -301,6 +301,57 @@ exports.promoteStudent = asyncHandler(async (req, res) => {
   res.json({ success: true, message: `${admin.name} is now an admin.`, data: { admin } });
 });
 
+/**
+ * GET /api/admin/admins - every admin account, for any admin (the team page).
+ * Only contact / account details are shared: never the password, ID card, registration number or login codes.
+ * "Added by" comes from the audit log (create_admin / promote_to_admin); the first admins have none.
+ */
+exports.listAdmins = asyncHandler(async (req, res) => {
+  const admins = await Admin.find({})
+    .select('name email phone avatar adminBadge status createdAt lastLoginAt')
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
+  const ids = admins.map((a) => a._id);
+
+  const [logs, staffAccounts] = await Promise.all([
+    AdminActionLog.find({ actionType: { $in: ['create_admin', 'promote_to_admin'] }, targetId: { $in: ids } })
+      .select('adminId actionType targetId createdAt')
+      .sort({ createdAt: -1 })
+      .lean(),
+    User.find({ staffOf: { $in: ids } }).select('_id staffOf').lean(),
+  ]);
+
+  const byId = new Map(admins.map((a) => [String(a._id), a]));
+  const added = new Map(); // newest log entry per admin
+  for (const log of logs) {
+    const key = String(log.targetId);
+    if (!added.has(key)) added.set(key, log);
+  }
+  const marketplace = new Map(staffAccounts.map((u) => [String(u.staffOf), String(u._id)]));
+
+  const list = admins.map((a) => {
+    const id = String(a._id);
+    const log = added.get(id);
+    const by = log && log.adminId ? byId.get(String(log.adminId)) : null;
+    return {
+      id,
+      name: a.name,
+      email: a.email,
+      phone: a.phone,
+      avatar: a.avatar || null,
+      adminBadge: a.adminBadge || null,
+      status: a.status,
+      createdAt: a.createdAt,
+      lastLoginAt: a.lastLoginAt || null,
+      isYou: id === String(req.user._id),
+      marketplaceId: marketplace.get(id) || null, // their student-side profile (/users/:id), if they have one
+      addedBy: log ? { how: log.actionType === 'promote_to_admin' ? 'promoted' : 'created', name: by ? by.name : null } : null,
+    };
+  });
+
+  res.json({ success: true, data: { admins: list, total: list.length } });
+});
+
 /** GET /api/admin/id-card/:adminId - an admin's own ID card photo (owner only) */
 exports.getAdminIdCard = asyncHandler(async (req, res, next) => {
   const { adminId } = req.params;
@@ -314,8 +365,34 @@ exports.getAdminIdCard = asyncHandler(async (req, res, next) => {
   sendIdCard(res, next, target.idCardImageUrl);
 });
 
-// ---------- deleting a student ----------
-const { deleteStudentCompletely } = require('../utils/accountCleanup');
+// ---------- deleting a student / removing an admin ----------
+const { deleteStudentCompletely, removeAdminCompletely } = require('../utils/accountCleanup');
+
+/**
+ * DELETE /api/admin/admins/:id   { reason? } - any admin may remove ANOTHER admin (never themselves,
+ * never the last active admin). The admin, their marketplace account and their admin chats are removed.
+ */
+exports.removeAdmin = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw new AppError('Admin not found.', 404);
+  if (String(id) === String(req.user._id)) {
+    throw new AppError('You cannot remove your own admin account. Ask another admin to do it.', 409, { code: 'SELF' });
+  }
+  const target = await Admin.findById(id).select('+passwordHash'); // complete copy, in case it must be put back
+  if (!target) throw new AppError('Admin not found.', 404);
+  const reason = String((req.body && req.body.reason) || '').trim().slice(0, 300);
+
+  const removed = await removeAdminCompletely(target);
+  if (!removed) throw new AppError('Admin not found.', 404);
+  await AdminActionLog.create({
+    adminId: req.user._id,
+    actionType: 'remove_admin',
+    targetType: 'admin',
+    targetId: target._id,
+    details: `${removed.name} (${removed.email})${reason ? ` - ${reason}` : ''}`.slice(0, 500),
+  }).catch((err) => console.error('Could not log the admin removal:', err.message));
+  res.json({ success: true, message: `${removed.name} is no longer an admin. Their account was removed.` });
+});
 
 /** DELETE /api/admin/users/:id   { reason? } - removes a student and everything that belongs to them */
 exports.deleteUser = asyncHandler(async (req, res) => {

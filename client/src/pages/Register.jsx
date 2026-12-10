@@ -254,7 +254,7 @@ export default function Register() {
           value={values.department}
           onChange={onChange('department')}
           error={errors.department}
-          hint="All departments of Daffodil International University, by faculty."
+          hint="All departments, grouped by faculty."
         />
 
         <TextField

@@ -4,6 +4,7 @@ import { ArrowLeft, Headset, Search } from 'lucide-react';
 import Alert from '../components/Alert';
 import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
+import AvatarLink from '../components/chat/AvatarLink';
 import StatusBadge from '../components/StatusBadge';
 import SupportThreadView from '../components/support/SupportThreadView';
 import { useToast } from '../context/ToastContext';
@@ -111,7 +112,7 @@ function ThreadPane({ id, onChanged: onChangedProp, onBack }) {
         <button type="button" onClick={onBack} className="rounded-lg p-1.5 text-ink-soft hover:bg-paper lg:hidden" aria-label="Back to the list">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <Avatar name={u.name} src={u.avatar} />
+        <AvatarLink to={`/users/${u.id}`} name={u.name} src={u.avatar} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
             <Link to={`/users/${u.id}`} className="truncate hover:text-blue-700 hover:underline">
@@ -135,7 +136,7 @@ function ThreadPane({ id, onChanged: onChangedProp, onBack }) {
       </div>
       <SupportThreadView
         viewer="admin"
-        student={{ name: u.name, avatar: u.avatar }}
+        student={{ id: u.id, name: u.name, avatar: u.avatar }}
         messages={messages}
         hasMore={hasMore}
         loadingOlder={loadingOlder}

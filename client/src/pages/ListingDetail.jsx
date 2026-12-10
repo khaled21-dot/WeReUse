@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, EyeOff, Flag, ImageOff, Loader2, MessageCircle, Pencil, ShoppingBag, Star, Trash2, UserRound } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, ExternalLink, EyeOff, Flag, ImageOff, Loader2, MapPin, MessageCircle, Pencil, ShoppingBag, Star, Trash2, UserRound } from 'lucide-react';
+import { hasSpot, mapLinkFor } from '../utils/map';
 import Alert from '../components/Alert';
 import Spinner from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
@@ -350,6 +351,30 @@ export default function ListingDetail() {
             </h2>
             <p className="mt-1.5 whitespace-pre-line break-words text-ink-soft">{listing.description}</p>
           </section>
+
+          {listing.pickupLocations && listing.pickupLocations.length > 0 && (
+            <section className="mt-5" aria-labelledby="pickup-title">
+              <h2 id="pickup-title" className="inline-flex items-center gap-1.5 text-lg font-bold">
+                <MapPin className="h-5 w-5 text-blue-600" aria-hidden="true" />
+                {listing.pickupLocations.length === 1 ? 'Pickup location' : 'Pickup locations'}
+              </h2>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {listing.pickupLocations.map((p) => (
+                  <li key={p.id} className="rounded-lg border border-line bg-surface p-3">
+                    <p className="font-semibold">{p.label}</p>
+                    {p.details && <p className="break-words text-sm text-ink-soft">{p.details}</p>}
+                    {p.address && <p className="break-words text-[13px] text-ink-faint">{p.address}</p>}
+                    {hasSpot(p) && (
+                      <a href={mapLinkFor(p)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-blue-700 hover:underline">
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open in map
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {listing.seller && (
             <section className="mt-5 rounded-xl border border-line bg-surface p-4" aria-labelledby="seller-title">

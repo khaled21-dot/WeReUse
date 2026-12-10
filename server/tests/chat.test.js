@@ -33,6 +33,7 @@ const { lastCodeFor } = require('../src/utils/mailer');
 
 const crypto = require('crypto');
 const ChatKey = require('../src/models/ChatKey');
+const { loginAdmin } = require('./adminLogin');
 
 // End-to-end encryption: the server only ever sees key ids and opaque ciphertext, so random bytes stand in
 // for what the browser would send (the real encryption is tested in the client).
@@ -110,7 +111,7 @@ before(async () => {
     idCardImageUrl: adminFile,
   });
   const agent = request.agent(app);
-  assert.equal((await agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@12345' })).status, 200);
+  assert.equal((await loginAdmin(agent, 'admin@example.com', 'Admin@12345')).status, 200);
   admin = { agent, id: String(doc._id) };
 
   const cat = await admin.agent.post('/api/admin/categories').send({ name: 'Books', isActive: true });

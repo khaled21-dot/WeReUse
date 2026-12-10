@@ -1,5 +1,7 @@
 const router = require('express').Router();
 const supportAdmin = require('../controllers/supportController');
+const adminChat = require('../controllers/adminChatController');
+const { messageLimiter } = require('../middleware/rateLimiters');
 const {
   getStats,
   listVerifications,
@@ -8,6 +10,8 @@ const {
   createAdmin,
   promoteStudent,
   getAdminIdCard,
+  listAdmins,
+  removeAdmin,
   deleteUser,
 } = require('../controllers/adminController');
 const {
@@ -38,7 +42,9 @@ router.patch('/verifications/:id/approve', approve);
 router.patch('/verifications/:id/reject', reject);
 
 router.post('/students/:id/promote', promoteStudent); // any admin may make any (active) student an admin
+router.get('/admins', listAdmins); //                              every admin can see the admin team
 router.post('/admins', uploadIdCard, sanitize, createAdmin); // upload runs only AFTER the admin check
+router.delete('/admins/:id', removeAdmin); //                     any admin may remove ANOTHER admin
 router.get('/id-card/:adminId', getAdminIdCard);
 
 // Category management (CRUD)
@@ -69,5 +75,12 @@ router.get('/support/:id', supportAdmin.adminGet);
 router.post('/support/:id/messages', supportAdmin.adminReply);
 router.post('/support/:id/read', supportAdmin.adminMarkRead);
 router.patch('/support/:id', supportAdmin.adminSetStatus);
+
+// Admin messages: private chats between admins
+router.get('/team-chats', adminChat.listChats);
+router.get('/team-chats/unread-count', adminChat.unreadCount); // before "/team-chats/:adminId"
+router.get('/team-chats/:adminId', adminChat.getChat);
+router.post('/team-chats/:adminId/messages', messageLimiter, adminChat.send);
+router.post('/team-chats/:adminId/read', adminChat.markRead);
 
 module.exports = router;

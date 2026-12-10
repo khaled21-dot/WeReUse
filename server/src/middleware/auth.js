@@ -1,7 +1,7 @@
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
-const { verifyToken } = require('../utils/token');
-const { COOKIE_NAME } = require('../config/env');
+const { verifyToken, renewSession } = require('../utils/token');
+const { COOKIE_NAME, SESSION_TIMEOUT_MINUTES } = require('../config/env');
 const User = require('../models/User');
 const Admin = require('../models/Admin');
 const { refreshSuspension, blockedProblem } = require('../utils/moderation');
@@ -35,7 +35,7 @@ const protect = asyncHandler(async (req, res, next) => {
   try {
     payload = verifyToken(token);
   } catch (err) {
-    throw new AppError('Your session has expired. Please log in again.', 401, { code: 'SESSION_EXPIRED' });
+    throw new AppError(`You were logged out after ${SESSION_TIMEOUT_MINUTES} minutes without activity. Please log in again.`, 401, { code: 'SESSION_EXPIRED' });
   }
 
   const Model = MODEL_BY_TYPE[payload.type];
@@ -64,6 +64,7 @@ const protect = asyncHandler(async (req, res, next) => {
   }
 
   req.user = account;
+  renewSession(req, res, payload); // activity keeps the login alive for another SESSION_TIMEOUT_MINUTES
   next();
 });
 

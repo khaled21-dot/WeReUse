@@ -1,7 +1,7 @@
 // A stand-in for src/api/index.js used by the tests (no real network calls).
 import { vi } from 'vitest';
 
-export const authApi = { register: vi.fn(), verifyEmail: vi.fn(), resendCode: vi.fn(), login: vi.fn(), logout: vi.fn(), me: vi.fn(), forgotPassword: vi.fn(), resetPassword: vi.fn() };
+export const authApi = { register: vi.fn(), verifyEmail: vi.fn(), resendCode: vi.fn(), login: vi.fn(), verifyLoginCode: vi.fn(), resendLoginCode: vi.fn(), logout: vi.fn(), me: vi.fn(), forgotPassword: vi.fn(), resetPassword: vi.fn() };
 export const verificationApi = { resubmit: vi.fn(), idCard: vi.fn() };
 export const siteApi = { get: vi.fn(), update: vi.fn() };
 export const adminApi = {
@@ -11,6 +11,13 @@ export const adminApi = {
   approve: vi.fn(),
   reject: vi.fn(),
   promote: vi.fn(),
+  admins: vi.fn(),
+  removeAdmin: vi.fn(),
+  teamChats: vi.fn(),
+  teamUnread: vi.fn(),
+  teamChat: vi.fn(),
+  teamSend: vi.fn(),
+  teamRead: vi.fn(),
   wallets: vi.fn(),
   walletHistory: vi.fn(),
   adjustWallet: vi.fn(),
@@ -71,6 +78,9 @@ export function resetApiMocks() {
   e2eeApi.publicKeys.mockImplementation(() => ok({ keys: [] }));
   supportApi.unreadCount.mockImplementation(() => ok({ count: 0 }));
   adminApi.supportUnread.mockImplementation(() => ok({ count: 0 }));
+  adminApi.teamUnread.mockImplementation(() => ok({ count: 0 }));
+  siteApi.get.mockImplementation(() => ok({ about: 'About WeReUse', vision: '', contact: {} })); // the footer loads it
+  pickupApi.list.mockImplementation(() => ok({ pickupLocations: [] }));
   mapApi.pickupSpots.mockImplementation(() => ok({ spots: [], total: 0 }));
   adminApi.stats.mockImplementation(() => ok({ stats: { pending: 0, verified: 0, rejected: 0, total: 0 } }));
 }

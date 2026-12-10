@@ -72,4 +72,55 @@ async function freeRejectedAccounts({ email, regKey }) {
   return n;
 }
 
-module.exports = { deleteStudentCompletely, freeRejectedAccounts };
+/**
+ * Removing an ADMIN completely: the admin account, its private files (ID card, profile photo), its
+ * private admin-to-admin chats, and its marketplace ("staff") account with everything in it - removed
+ * exactly like a student account. Audit-log entries stay (history), and the admin's open sessions stop
+ * working at once (the login check no longer finds the account).
+ * Refuses to remove the last ACTIVE admin. Returns the removed admin's { name, email }, or null if not found.
+ */
+async function removeAdminCompletely(adminOrId) {
+  const Admin = require('../models/Admin');
+  const AdminChat = require('../models/AdminChat');
+  const AdminChatMessage = require('../models/AdminChatMessage');
+  const LoginThrottle = require('../models/LoginThrottle');
+  const AppError = require('./AppError');
+  const { emitToAdmin } = require('./realtime');
+
+  const admin = adminOrId && adminOrId._id ? adminOrId : await Admin.findById(adminOrId).select('+passwordHash');
+  if (!admin) return null;
+  const id = admin._id;
+
+  const othersActive = await Admin.countDocuments({ _id: { $ne: id }, status: 'active' });
+  if (othersActive < 1) throw new AppError('This is the last active admin, so it cannot be removed.', 409, { code: 'LAST_ADMIN' });
+
+  // 1) the admin itself: from here on it cannot log in or use any open session
+  const removed = await Admin.deleteOne({ _id: id });
+  if (removed.deletedCount !== 1) return null;
+  // two admins removing each other at the same moment must not leave the site without any admin
+  if ((await Admin.countDocuments({ status: 'active' })) < 1) {
+    await Admin.collection.insertOne(admin.toObject({ virtuals: false, transform: false }));
+    throw new AppError('This is the last active admin, so it cannot be removed.', 409, { code: 'LAST_ADMIN' });
+  }
+
+  // 2) the marketplace account (listings, chats, wallet ... - also closes its live connections)
+  const staff = await User.findOne({ staffOf: id });
+  if (staff) await deleteStudentCompletely(staff);
+
+  // 3) private admin chats; the other admins' badges are refreshed
+  const chats = await AdminChat.find({ members: id }).select('members').lean();
+  const chatIds = chats.map((c) => c._id);
+  await AdminChatMessage.deleteMany({ chat: { $in: chatIds } });
+  await AdminChat.deleteMany({ _id: { $in: chatIds } });
+  chats.forEach((c) => c.members.filter((m) => String(m) !== String(id)).forEach((m) => emitToAdmin(String(m), 'adminchat:update', {})));
+
+  // 4) private files and leftovers
+  await Promise.all([
+    deleteIdCard(admin.idCardImageUrl),
+    deleteAvatar(admin.avatar),
+    LoginThrottle.deleteMany({ email: admin.email }).catch(() => {}),
+  ]);
+  return { name: admin.name, email: admin.email };
+}
+
+module.exports = { deleteStudentCompletely, freeRejectedAccounts, removeAdminCompletely };

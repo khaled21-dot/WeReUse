@@ -34,6 +34,7 @@ const Message = require('../src/models/Message');
 const { saveIdCard } = require('../src/utils/fileStore');
 const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
 const { lastCodeFor } = require('../src/utils/mailer');
+const { loginAdmin } = require('./adminLogin');
 
 const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 
@@ -101,7 +102,7 @@ before(async () => {
     idCardImageUrl: adminFile,
   });
   const agent = request.agent(app);
-  assert.equal((await agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@12345' })).status, 200);
+  assert.equal((await loginAdmin(agent, 'admin@example.com', 'Admin@12345')).status, 200);
   admin = { agent, id: String(doc._id) };
 
   const cat = await admin.agent.post('/api/admin/categories').send({ name: 'Books', isActive: true });
@@ -235,6 +236,79 @@ describe('buying directly ("Buy now")', () => {
     const results = await Promise.all([buyer.agent.post('/api/orders').send(body), other.agent.post('/api/orders').send(body)]);
     assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
     assert.equal(await Order.countDocuments({ listing: listingId }), 1);
+  });
+});
+
+describe('pickup location of an item', () => {
+  const spotsOf = async (agent) => (await agent.get('/api/profile/pickup-locations')).body.data.pickupLocations;
+
+  it('the seller chooses where THIS item can be collected; checkout offers only those spots', async () => {
+    const spots = await spotsOf(seller.agent);
+    const gate = spots.find((p) => p.label === 'Library gate');
+    const listingId = await postItem(seller.agent, { title: 'Table fan', price: '150', pickupSpots: JSON.stringify([gate.id]) });
+
+    const view = await buyer.agent.get(`/api/listings/${listingId}`);
+    assert.deepEqual(view.body.data.listing.pickupLocations.map((p) => p.label), ['Library gate']);
+    assert.deepEqual(view.body.data.listing.pickupSpotIds, [], 'only the seller sees the raw choice');
+    assert.deepEqual((await seller.agent.get(`/api/listings/${listingId}`)).body.data.listing.pickupSpotIds, [gate.id]);
+
+    const c = (await buyer.agent.get('/api/orders/checkout').query({ listingId })).body.data.checkout;
+    assert.deepEqual(c.pickupLocations.map((p) => p.id), [gate.id]);
+
+    const elsewhere = spots.find((p) => p.label !== 'Library gate');
+    const refused = await buyer.agent.post('/api/orders').send({ listingId, pickupLocationId: elsewhere.id, expectedAmount: 150 });
+    assert.equal(refused.status, 400);
+    assert.ok(refused.body.errors.pickupLocationId);
+    const paid = await buyer.agent.post('/api/orders').send({ listingId, pickupLocationId: gate.id, expectedAmount: 150 });
+    assert.equal(paid.status, 201, JSON.stringify(paid.body));
+    assert.equal(paid.body.data.order.pickupLocation.label, 'Library gate');
+  });
+
+  it('no choice = all of the seller’s spots', async () => {
+    const listingId = await postItem(seller.agent, { title: 'Water bottle', price: '60' });
+    const view = await buyer.agent.get(`/api/listings/${listingId}`);
+    assert.equal(view.body.data.listing.pickupLocations.length, (await spotsOf(seller.agent)).length);
+  });
+
+  it('only the seller’s own spots can be chosen', async () => {
+    const theirs = await other.agent.post('/api/profile/pickup-locations').send({ label: 'Other student spot' });
+    const foreign = theirs.body.data.pickupLocations[0].id;
+    let req = seller.agent.post('/api/listings');
+    const fields = { title: 'Pencil box', description: 'A plastic pencil box, like new.', category, listingType: 'sell', price: '40', condition: 'new', pickupSpots: JSON.stringify([foreign]) };
+    for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+    const res = await req.attach('images', jpg(), { filename: 'p.jpg', contentType: 'image/jpeg' });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.errors.pickupSpots);
+    // garbage is refused too
+    let bad = seller.agent.post('/api/listings');
+    for (const [k, v] of Object.entries({ ...fields, pickupSpots: '["not-an-id"]' })) bad = bad.field(k, v);
+    assert.equal((await bad.attach('images', jpg(), { filename: 'p.jpg', contentType: 'image/jpeg' })).status, 400);
+  });
+
+  it('editing can change the spots; leaving the field out keeps them', async () => {
+    const spots = await spotsOf(seller.agent);
+    const listingId = await postItem(seller.agent, { title: 'Chess set', price: '120', pickupSpots: JSON.stringify([spots[0].id]) });
+    const imgs = (await Listing.findById(listingId).lean()).images;
+    const base = { title: 'Chess set', description: 'Wooden chess set, all pieces.', category, listingType: 'sell', price: '120', condition: 'new', keepImages: JSON.stringify(imgs) };
+    const patch = (extra) => {
+      let req = seller.agent.patch(`/api/listings/${listingId}`);
+      for (const [k, v] of Object.entries({ ...base, ...extra })) req = req.field(k, v);
+      return req;
+    };
+    let res = await patch({ pickupSpots: JSON.stringify([spots[1].id, spots[2].id]) });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.data.listing.pickupSpotIds, [spots[1].id, spots[2].id]);
+    res = await patch({});
+    assert.deepEqual(res.body.data.listing.pickupSpotIds, [spots[1].id, spots[2].id]);
+    res = await patch({ pickupSpots: '[]' });
+    assert.deepEqual(res.body.data.listing.pickupSpotIds, []);
+  });
+
+  it('students who are not verified yet do not see the spots', async () => {
+    const listingId = await postItem(seller.agent, { title: 'Umbrella', price: '90' });
+    const res = await pending.agent.get(`/api/listings/${listingId}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.listing.pickupLocations, []);
   });
 });
 

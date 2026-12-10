@@ -21,6 +21,7 @@ const { verifyToken } = require('./token');
 let io = null;
 const room = (userId) => `user:${userId}`;
 const ADMINS_ROOM = 'admins';
+const adminRoom = (adminId) => `admin:${adminId}`; // one admin's own tabs (admin-to-admin messages)
 
 /** "a=1; b=2" -> { a: "1", b: "2" } */
 function parseCookies(header) {
@@ -104,6 +105,7 @@ function init(httpServer) {
       if (!user) return next(new Error('unauthorized'));
       socket.data.userId = String(user._id);
       socket.data.isAdmin = Boolean(user.supportAdminId);
+      socket.data.adminId = user.supportAdminId || null;
       return next();
     } catch {
       return next(new Error('unauthorized'));
@@ -112,7 +114,10 @@ function init(httpServer) {
 
   io.on('connection', (socket) => {
     socket.join(room(socket.data.userId));
-    if (socket.data.isAdmin) socket.join(ADMINS_ROOM); // support chat: every admin hears about new messages
+    if (socket.data.isAdmin) {
+      socket.join(ADMINS_ROOM); // support chat: every admin hears about new messages
+      socket.join(adminRoom(socket.data.adminId)); // messages from other admins
+    }
   });
   return true;
 }
@@ -159,4 +164,14 @@ function emitToAdmins(event, payload = {}) {
   }
 }
 
-module.exports = { init, emitToUser, emitToAdmins, disconnectUser, isActive, setIo, shutdown, parseCookies, authenticate, room };
+/** Sends an event to every open tab of ONE admin (admin-to-admin messages). Never throws. */
+function emitToAdmin(adminId, event, payload = {}) {
+  if (!io || !adminId) return;
+  try {
+    io.to(adminRoom(adminId)).emit(event, payload);
+  } catch (err) {
+    console.error('Real-time push to an admin failed:', err.message);
+  }
+}
+
+module.exports = { init, emitToUser, emitToAdmins, emitToAdmin, disconnectUser, isActive, setIo, shutdown, parseCookies, authenticate, room };

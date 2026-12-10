@@ -36,6 +36,7 @@ const { backfillRegKeys } = require('../src/utils/backfillRegKeys');
 const { purgeExpiredPendingRegistrations } = require('../src/utils/pendingRegistrations');
 const { toRegKey } = require('../src/utils/regKey');
 const { requireVerified } = require('../src/middleware/auth');
+const { loginAdmin } = require('./adminLogin');
 
 // ---------- helpers ----------
 const jpg = () =>
@@ -103,7 +104,7 @@ before(async () => {
     idCardImageUrl: adminFile,
   });
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@12345' });
+  const res = await loginAdmin(agent, 'admin@example.com', 'Admin@12345');
   assert.equal(res.status, 200);
   admin = { agent, id: String(doc._id) };
 });
@@ -673,7 +674,7 @@ describe('admins are stored in their own collection', () => {
   });
 
   it('logs in through the same login endpoint; the token records the account type', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'ADMIN@example.com', password: 'Admin@12345' });
+    const res = await loginAdmin(request(app), 'ADMIN@example.com', 'Admin@12345');
     assert.equal(res.status, 200);
     assert.equal(res.body.data.user.role, 'admin');
     const token = res.headers['set-cookie'][0].split(';')[0].split('=')[1];
@@ -688,7 +689,7 @@ describe('admins are stored in their own collection', () => {
   });
 
   it('gives the same generic error for a wrong admin password', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'admin@example.com', password: 'WrongPass1' });
+    const res = await loginAdmin(request(app), 'admin@example.com', 'WrongPass1');
     assert.equal(res.status, 401);
     assert.match(res.body.message, /^Invalid email or password\. 2 attempts left/);
     // an address without an account gets exactly the same answer (nothing reveals who is registered)
@@ -761,7 +762,7 @@ describe('creating another admin', () => {
     assert.equal(await User.countDocuments({ email: 'second.admin@example.com' }), 0, 'not created as a student');
 
     // the new admin can log in and use the admin area
-    const login = await agent.post('/api/auth/login').send({ email: 'second.admin@example.com', password: 'Passw0rdOK' });
+    const login = await loginAdmin(agent, 'second.admin@example.com', 'Passw0rdOK');
     assert.equal(login.status, 200);
     assert.equal(login.body.data.user.role, 'admin');
     assert.equal((await agent.get('/api/admin/stats')).status, 200);
@@ -789,14 +790,14 @@ describe('creating another admin', () => {
 
   it('a disabled admin cannot log in, and an open session ends immediately', async () => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/login').send({ email: 'second.admin@example.com', password: 'Passw0rdOK' });
+    await loginAdmin(agent, 'second.admin@example.com', 'Passw0rdOK');
     assert.equal((await agent.get('/api/admin/stats')).status, 200);
 
     await Admin.updateOne({ _id: admin.second.id }, { $set: { status: 'disabled' } });
     const live = await agent.get('/api/admin/stats');
     assert.equal(live.status, 403);
     assert.equal(live.body.code, 'ACCOUNT_DISABLED');
-    const login = await request(app).post('/api/auth/login').send({ email: 'second.admin@example.com', password: 'Passw0rdOK' });
+    const login = await loginAdmin(request(app), 'second.admin@example.com', 'Passw0rdOK');
     assert.equal(login.status, 403);
 
     await Admin.updateOne({ _id: admin.second.id }, { $set: { status: 'active' } }); // re-enable for the next tests
@@ -875,7 +876,7 @@ describe('seed script and migration from the first version', () => {
     const again = await seedAdmin({ ...input, password: 'Seeded@456' });
     assert.equal(again.created, false);
     assert.equal(await Admin.countDocuments({ email: input.email }), 1);
-    const login = await request(app).post('/api/auth/login').send({ email: input.email, password: 'Seeded@456' });
+    const login = await loginAdmin(request(app), input.email, 'Seeded@456');
     assert.equal(login.status, 200);
     assert.equal(login.body.data.user.role, 'admin');
   });
@@ -934,7 +935,7 @@ describe('seed script and migration from the first version', () => {
     // the old audit entry still points at the (now separate) admin
     const log = await AdminActionLog.findOne({ adminId: legacyId }).populate('adminId');
     assert.equal(log.adminId.email, 'old.admin@example.com');
-    const login = await request(app).post('/api/auth/login').send({ email: 'old.admin@example.com', password: 'Migrated@123' });
+    const login = await loginAdmin(request(app), 'old.admin@example.com', 'Migrated@123');
     assert.equal(login.body.data.user.role, 'admin');
   });
 
@@ -1017,7 +1018,7 @@ describe('promoting a student to admin', () => {
     // the old student session ends; the same email + password now open an ADMIN session
     assert.equal((await target.agent.get('/api/auth/me')).status, 401);
     const agent = request.agent(app);
-    const login = await agent.post('/api/auth/login').send({ email: target.email, password: 'Passw0rdOK' });
+    const login = await loginAdmin(agent, target.email, 'Passw0rdOK');
     assert.equal(login.status, 200);
     assert.equal(login.body.data.user.role, 'admin');
     assert.equal((await agent.get('/api/admin/stats')).status, 200);
@@ -1619,14 +1620,14 @@ describe('changing the password', () => {
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const agent = request.agent(app);
-    await agent.post('/api/auth/login').send({ email: 'pw.admin@example.com', password: 'Passw0rdOK' });
+    await loginAdmin(agent, 'pw.admin@example.com', 'Passw0rdOK');
     const res = await agent.post('/api/profile/password').send({
       currentPassword: 'Passw0rdOK', newPassword: 'Admin9Fresh', confirmPassword: 'Admin9Fresh',
     });
     assert.equal(res.status, 200);
     assert.equal((await agent.get('/api/admin/stats')).status, 200);
     assert.equal((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${staleToken(created.body.data.admin.id, 'admin')}`)).status, 401);
-    assert.equal((await request(app).post('/api/auth/login').send({ email: 'pw.admin@example.com', password: 'Admin9Fresh' })).status, 200);
+    assert.equal((await loginAdmin(request(app), 'pw.admin@example.com', 'Admin9Fresh')).status, 200);
   });
 });
 
@@ -1740,7 +1741,7 @@ describe('changing the e-mail address (needs a code sent to the NEW address)', (
 
   it('works for admins too', async () => {
     const agent = request.agent(app);
-    await agent.post('/api/auth/login').send({ email: 'pw.admin@example.com', password: 'Admin9Fresh' });
+    await loginAdmin(agent, 'pw.admin@example.com', 'Admin9Fresh');
     const res = await agent.post('/api/profile/email/request').send({ newEmail: 'pw.admin.new@example.com', password: 'Admin9Fresh' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const done = await agent.post('/api/profile/email/confirm').send({ code: lastCodeFor('pw.admin.new@example.com') });

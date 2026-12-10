@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../api';
+import { SESSION_EXPIRED_EVENT } from '../api/client';
 import { clearKeys } from '../crypto/keyStore';
+import { lastActivityAt, markActive, trackActivity } from '../utils/activity';
 
 const AuthContext = createContext(null);
 
@@ -18,6 +20,28 @@ function announceAccount(user) {
   }
 }
 
+// Why the last session ended (shown once on the login page)
+export const LOGOUT_REASON_KEY = 'wereuse:logoutReason';
+export function takeLogoutReason() {
+  try {
+    const reason = sessionStorage.getItem(LOGOUT_REASON_KEY);
+    sessionStorage.removeItem(LOGOUT_REASON_KEY);
+    return reason || '';
+  } catch {
+    return '';
+  }
+}
+function rememberLogoutReason(reason) {
+  try {
+    sessionStorage.setItem(LOGOUT_REASON_KEY, reason);
+  } catch {
+    /* ignore */
+  }
+}
+
+export const DEFAULT_SESSION_MINUTES = 30;
+const WARN_BEFORE_SECONDS = 120; // "You will be logged out in 2:00" - with a button to stay
+
 function reloadPage() {
   window.location.reload();
 }
@@ -25,6 +49,11 @@ function reloadPage() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true); // true until we know if a session exists
+  const [sessionMinutes, setSessionMinutes] = useState(DEFAULT_SESSION_MINUTES);
+  const [idleSecondsLeft, setIdleSecondsLeft] = useState(null); // set during the last 2 minutes before the timeout
+  const rememberTimeout = (data) => {
+    if (data && Number.isFinite(data.sessionTimeoutMinutes)) setSessionMinutes(data.sessionTimeoutMinutes);
+  };
 
   // On every page load, ask the server who we are (the httpOnly cookie is sent automatically)
   // Only "not logged in" (401/403) means no session. If the server is restarting or the database is
@@ -38,6 +67,7 @@ export function AuthProvider({ children }) {
         .then((res) => {
           if (!active) return;
           setUser(res.data.data.user);
+          rememberTimeout(res.data.data);
           setLoading(false);
         })
         .catch((err) => {
@@ -102,12 +132,37 @@ export function AuthProvider({ children }) {
     };
   }, [loading, syncAccount]);
 
-  const login = useCallback(async (email, password) => {
-    const res = await authApi.login({ email, password });
-    userIdRef.current = res.data.data.user.id;
-    setUser(res.data.data.user);
-    announceAccount(res.data.data.user);
-    return res.data.data.user;
+  const signedIn = useCallback((data) => {
+    markActive();
+    userIdRef.current = data.user.id;
+    setUser(data.user);
+    rememberTimeout(data);
+    announceAccount(data.user);
+    return data.user;
+  }, []);
+
+  // Returns the user - or, for admins, { codeRequired: true, ticket, email, ... }: a code was e-mailed and
+  // verifyLoginCode(ticket, code) finishes the login.
+  const login = useCallback(
+    async (email, password) => {
+      const res = await authApi.login({ email, password });
+      if (res.data.data.codeRequired) return res.data.data;
+      return signedIn(res.data.data);
+    },
+    [signedIn]
+  );
+
+  const verifyLoginCode = useCallback(
+    async (ticket, code) => {
+      const res = await authApi.verifyLoginCode(ticket, code);
+      return signedIn(res.data.data);
+    },
+    [signedIn]
+  );
+
+  const resendLoginCode = useCallback(async (ticket) => {
+    const res = await authApi.resendLoginCode(ticket);
+    return res.data.data?.resendAfterSeconds;
   }, []);
 
   // Registration is two steps. This is step 1: it only e-mails a code ({ email, expiresInMinutes,
@@ -118,13 +173,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Step 2: the right code creates the account and logs the student in
-  const verifyEmail = useCallback(async (email, code) => {
-    const res = await authApi.verifyEmail(email, code);
-    userIdRef.current = res.data.data.user.id;
-    setUser(res.data.data.user);
-    announceAccount(res.data.data.user);
-    return res.data.data.user;
-  }, []);
+  const verifyEmail = useCallback(
+    async (email, code) => {
+      const res = await authApi.verifyEmail(email, code);
+      return signedIn(res.data.data);
+    },
+    [signedIn]
+  );
 
   // Returns how many seconds the "resend" button must wait
   const resendCode = useCallback(async (email) => {
@@ -132,16 +187,71 @@ export function AuthProvider({ children }) {
     return res.data.data?.resendAfterSeconds;
   }, []);
 
-  const logout = useCallback(async () => {
+  /** Forgets the login on this device (the server side is handled by the caller). */
+  const endSession = useCallback((reason) => {
+    if (reason) rememberLogoutReason(reason);
+    userIdRef.current = null;
+    setUser(null);
+    setIdleSecondsLeft(null);
+    announceAccount(null);
+    clearKeys().catch(() => {}); // the unlocked chat keys do not stay on this device after logging out
+  }, []);
+
+  const logout = useCallback(
+    async (reason) => {
+      try {
+        await authApi.logout();
+      } finally {
+        endSession(typeof reason === 'string' ? reason : '');
+      }
+    },
+    [endSession]
+  );
+
+  // ---- session timeout: logged out after `sessionMinutes` without clicks, typing or scrolling ----
+  useEffect(() => trackActivity(), []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    markActive(); // logging in / opening the app counts
+    const check = () => {
+      const left = Math.round((lastActivityAt() + sessionMinutes * 60 * 1000 - Date.now()) / 1000);
+      if (left <= 0) {
+        logout(`You were logged out after ${sessionMinutes} minutes without activity. Please log in again.`).catch(() => {});
+      } else {
+        setIdleSecondsLeft(left <= WARN_BEFORE_SECONDS ? left : null);
+      }
+    };
+    const timer = setInterval(check, 1000);
+    // the computer may have slept: check as soon as the tab is shown again
+    const onVisible = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user, sessionMinutes, logout]);
+
+  /** "Stay logged in" in the warning: counts as activity and renews the login on the server. */
+  const stayLoggedIn = useCallback(async () => {
+    markActive();
+    setIdleSecondsLeft(null);
     try {
-      await authApi.logout();
-    } finally {
-      userIdRef.current = null;
-      setUser(null);
-      announceAccount(null);
-      clearKeys().catch(() => {}); // the unlocked chat keys do not stay on this device after logging out
+      await authApi.me();
+    } catch {
+      /* a real expiry is handled below */
     }
   }, []);
+
+  // The server says the login has ended (e.g. the laptop was asleep for an hour): show the login page
+  useEffect(() => {
+    const onExpired = (e) => {
+      if (!userIdRef.current) return;
+      endSession(e.detail?.message || 'Your session has ended. Please log in again.');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [endSession]);
 
   // Re-reads the user, e.g. to pick up an admin's decision
   const refreshUser = useCallback(async () => {
@@ -157,8 +267,24 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, verifyEmail, resendCode, logout, refreshUser, setUser, syncAccount }),
-    [user, loading, login, register, verifyEmail, resendCode, logout, refreshUser, syncAccount]
+    () => ({
+      user,
+      loading,
+      login,
+      verifyLoginCode,
+      resendLoginCode,
+      register,
+      verifyEmail,
+      resendCode,
+      logout,
+      refreshUser,
+      setUser,
+      syncAccount,
+      sessionMinutes,
+      idleSecondsLeft,
+      stayLoggedIn,
+    }),
+    [user, loading, login, verifyLoginCode, resendLoginCode, register, verifyEmail, resendCode, logout, refreshUser, syncAccount, sessionMinutes, idleSecondsLeft, stayLoggedIn]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

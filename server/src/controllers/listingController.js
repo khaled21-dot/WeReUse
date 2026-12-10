@@ -17,9 +17,11 @@ const {
 const { saveListingImage, deleteListingImages, sendStoredFile } = require('../utils/fileStore');
 const { detectImageType } = require('../utils/imageType');
 const { MAX_LISTING_IMAGES } = require('../utils/listingConstants');
+const { presentPickup, spotsForListing, ownSpotIds } = require('../utils/pickup');
 
 // Only what other students may see about a seller - never an email address or phone number.
-const SELLER_FIELDS = 'name department batch createdAt verificationStatus status avatar rating ratingCount staffOf';
+// (pickupLocations: only the spots of each item are sent, see present())
+const SELLER_FIELDS = 'name department batch createdAt verificationStatus status avatar rating ratingCount staffOf pickupLocations';
 const CATEGORY_FIELDS = 'name isActive';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -36,6 +38,9 @@ function present(l, viewer, mineId = viewer && viewer.role === 'student' ? viewe
   const seller = l.seller && l.seller._id ? l.seller : null;
   const sellerId = String(seller ? seller._id : l.seller);
   const category = l.category && l.category._id ? l.category : null;
+  const isMine = Boolean(mineId) && sellerId === String(mineId);
+  // pickup spots are for verified students (as on the pickup map), admins and the seller
+  const seesPickup = isMine || (viewer && (viewer.role === 'admin' || viewer.verificationStatus === 'verified'));
   return {
     id: String(l._id),
     title: l.title,
@@ -62,7 +67,10 @@ function present(l, viewer, mineId = viewer && viewer.role === 'student' ? viewe
           isAdmin: Boolean(seller.staffOf),
         }
       : null,
-    isMine: Boolean(mineId) && sellerId === String(mineId),
+    isMine,
+    // where buyers can collect it (the seller's chosen spots, or all of them), and the raw choice for the edit form
+    pickupLocations: seller && seesPickup ? spotsForListing(l, seller.pickupLocations).map(presentPickup) : [],
+    pickupSpotIds: isMine ? (l.pickupSpots || []).map(String) : [],
     createdAt: l.createdAt,
     updatedAt: l.updatedAt,
   };
@@ -155,6 +163,18 @@ const imageProblem = (files) => {
   return '';
 };
 
+/** The chosen pickup spots, if they are the seller's own saved spots ([] = any of the seller's spots). */
+async function checkedPickupSpots(seller, ids) {
+  if (!ids || !ids.length) return [];
+  const me = await User.findById(seller._id).select('pickupLocations').lean();
+  const own = ownSpotIds(ids, me && me.pickupLocations);
+  if (!own.length) {
+    const message = 'Choose one of your saved pickup locations.';
+    throw new AppError(message, 400, { code: 'VALIDATION_ERROR', errors: { pickupSpots: message } });
+  }
+  return own;
+}
+
 /** POST /api/listings   (multipart/form-data; verified students only - see the route) */
 exports.createListing = asyncHandler(async (req, res) => {
   const files = req.files || [];
@@ -179,6 +199,7 @@ exports.createListing = asyncHandler(async (req, res) => {
     const message = 'Please choose an active category.';
     throw new AppError(message, 400, { code: 'VALIDATION_ERROR', errors: { category: message } });
   }
+  data.pickupSpots = await checkedPickupSpots(req.user, data.pickupSpots);
 
   // Files are written to disk only AFTER every check has passed, and removed again if saving fails.
   const saved = [];
@@ -243,6 +264,8 @@ exports.updateListing = asyncHandler(async (req, res) => {
       throw new AppError(message, 400, { code: 'VALIDATION_ERROR', errors: { category: message } });
     }
   }
+
+  if (data.pickupSpots !== undefined) data.pickupSpots = await checkedPickupSpots(req.user, data.pickupSpots);
 
   const saved = [];
   try {

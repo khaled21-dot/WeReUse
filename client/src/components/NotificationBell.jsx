@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell } from 'lucide-react';
+import { Bell, Volume2, VolumeX } from 'lucide-react';
+import { chimeFor, isSoundOn, playChime, setSoundOn, unlockAudio } from '../utils/notificationSound';
 import { useRealtimeEvent } from '../context/RealtimeContext';
 import { useAuth } from '../context/AuthContext';
 import { notificationApi } from '../api';
@@ -10,17 +11,51 @@ export default function NotificationBell({ refreshKey }) {
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const [soundOn, setSoundState] = useState(isSoundOn);
   const wrapRef = useRef(null);
+  const seenRef = useRef(null); // ids already shown (null until the first load: old notifications never chime)
 
   const load = useCallback(async () => {
     try {
       const res = await notificationApi.list();
-      setItems(res.data.data.notifications);
+      const list = res.data.data.notifications;
+      // a sound for unread notifications that were not there before
+      if (seenRef.current) {
+        const fresh = list.filter((n) => !n.isRead && !seenRef.current.has(n.id));
+        if (fresh.length) chimeFor(fresh[0].id);
+      }
+      seenRef.current = new Set(list.map((n) => n.id));
+      setItems(list);
       setUnread(res.data.data.unreadCount);
     } catch {
       /* the bell is not critical - ignore temporary errors */
     }
   }, []);
+
+  // browsers only allow sound after the first click or key press on the page
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true });
+    window.addEventListener('keydown', unlock, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock, { capture: true });
+      window.removeEventListener('keydown', unlock, { capture: true });
+    };
+  }, []);
+
+  // the setting changed in another tab
+  useEffect(() => {
+    const onStorage = (e) => e.key === 'wereuse:notificationSound' && setSoundState(isSoundOn());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundState(next);
+    if (next) playChime(); // let the person hear what it sounds like
+  };
 
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -114,11 +149,23 @@ export default function NotificationBell({ refreshKey }) {
         <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 className="font-display text-base font-bold">Notifications</h2>
-            {unread > 0 && (
-              <button type="button" onClick={markAll} className="text-sm font-semibold text-blue-600 hover:underline">
-                Mark all as read
+            <div className="flex items-center gap-1">
+              {unread > 0 && (
+                <button type="button" onClick={markAll} className="mr-1 text-sm font-semibold text-blue-600 hover:underline">
+                  Mark all as read
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={soundOn}
+                aria-label={soundOn ? 'Notification sound on. Turn sound off' : 'Notification sound off. Turn sound on'}
+                title={soundOn ? 'Sound on - click to mute' : 'Sound off - click to turn on'}
+                className={`rounded-lg p-1.5 hover:bg-paper ${soundOn ? 'text-blue-600' : 'text-ink-faint'}`}
+              >
+                {soundOn ? <Volume2 className="h-[18px] w-[18px]" aria-hidden="true" /> : <VolumeX className="h-[18px] w-[18px]" aria-hidden="true" />}
               </button>
-            )}
+            </div>
           </div>
           {items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-ink-faint">Nothing here yet. Updates about your account will show up here.</p>

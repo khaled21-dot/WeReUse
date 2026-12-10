@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Admin = require('../models/Admin');
@@ -5,11 +6,11 @@ const PendingRegistration = require('../models/PendingRegistration');
 const WalletTransaction = require('../models/WalletTransaction');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
-const { parse, registerSchema, loginSchema, verifyEmailSchema, emailOnlySchema, forgotPasswordSchema, resetPasswordSchema } = require('../utils/validators');
+const { parse, registerSchema, loginSchema, verifyEmailSchema, emailOnlySchema, adminLoginCodeSchema, adminLoginTicketSchema, forgotPasswordSchema, resetPasswordSchema } = require('../utils/validators');
 const ChatKey = require('../models/ChatKey');
 const { lockFor, recordFailure, clearFailures, durationText } = require('../utils/loginLock');
 const { isWeakPassword } = require('../utils/weakPasswords');
-const { signToken, setAuthCookie, clearAuthCookie } = require('../utils/token');
+const { signToken, setAuthCookie, clearAuthCookie, signLoginTicket, verifyLoginTicket, SESSION_TIMEOUT_MINUTES } = require('../utils/token');
 const { saveIdCard, deleteIdCard } = require('../utils/fileStore');
 const { detectImageType } = require('../utils/imageType');
 const { toRegKey } = require('../utils/regKey');
@@ -28,7 +29,7 @@ const {
   cooldownRemainingSeconds,
   maskEmail,
 } = require('../utils/emailCode');
-const { BCRYPT_ROUNDS, PENDING_REGISTRATION_TTL_MINUTES, AUTO_VERIFY, DEMO_STARTING_BALANCE } = require('../config/env');
+const { BCRYPT_ROUNDS, PENDING_REGISTRATION_TTL_MINUTES, AUTO_VERIFY, DEMO_STARTING_BALANCE, ADMIN_LOGIN_EMAIL_CODE } = require('../config/env');
 const { enqueue: enqueueAutoVerification } = require('../utils/autoVerify/service');
 const { marketplaceIdFor } = require('../utils/staffAccount');
 
@@ -340,16 +341,128 @@ exports.login = asyncHandler(async (req, res) => {
     throw new AppError(message, 403, { code });
   }
 
-  // Pending and rejected students may log in - they need to see their verification
-  // status (and resubmit). Features are locked by requireVerified instead.
-  const Model = admin ? Admin : User;
   // a weak or example password (e.g. the one from .env.example) must be changed before anything else
   const weak = isWeakPassword(password, { email: account.email });
+
+  // Admins: the right password is not enough - a 6-digit code goes to the admin's e-mail first
+  if (admin && ADMIN_LOGIN_EMAIL_CODE) return startAdminLoginCode(res, account, weak);
+
+  // Pending and rejected students may log in - they need to see their verification
+  // status (and resubmit). Features are locked by requireVerified instead.
+  return finishLogin(res, account, type, weak);
+});
+
+/** Logs the account in: the session cookie + the account as JSON. */
+async function finishLogin(res, account, type, weak) {
+  const Model = type === 'admin' ? Admin : User;
   await Model.updateOne({ _id: account._id }, { $set: { lastLoginAt: new Date(), mustChangePassword: weak } }, { timestamps: false });
   account.mustChangePassword = weak;
-
   setAuthCookie(res, signToken(account._id, type));
-  res.json({ success: true, message: 'Logged in successfully.', data: { user: await accountJson(account) } });
+  res.json({ success: true, message: 'Logged in successfully.', data: { user: await accountJson(account), sessionTimeoutMinutes: SESSION_TIMEOUT_MINUTES } });
+}
+
+// ---------- admin login, step 2: the e-mailed code ----------
+
+const NO_LOGIN_CODE = { codeHash: null, expiresAt: null, attempts: 0, sentAt: null, resends: 0, nonce: null, weakPassword: false };
+
+async function sendAdminLoginCode(admin, code) {
+  try {
+    await sendVerificationEmail({ to: admin.email, name: admin.name, code, purpose: 'admin-login' });
+  } catch (err) {
+    console.error('Could not send the admin login code:', err.message);
+    await Admin.updateOne({ _id: admin._id }, { $set: { loginCode: NO_LOGIN_CODE } });
+    if (err.appCode === 'EMAIL_NOT_CONFIGURED') throw err;
+    throw new AppError('We could not send your login code by email. Please try again in a moment.', 502, { code: 'EMAIL_SEND_FAILED' });
+  }
+}
+
+/** Step 1 for admins (the password was right): e-mails a code and answers with a ticket for step 2. No login yet. */
+async function startAdminLoginCode(res, admin, weak) {
+  const { code, codeHash, expiresAt, sentAt } = newCode();
+  const nonce = crypto.randomUUID(); // a new login attempt: older tickets and codes stop working
+  await Admin.updateOne({ _id: admin._id }, { $set: { loginCode: { codeHash, expiresAt, attempts: 0, sentAt, resends: 0, nonce, weakPassword: weak } } });
+  await sendAdminLoginCode(admin, code);
+  res.json({
+    success: true,
+    message: `We emailed a 6-digit login code to ${maskEmail(admin.email)}. Enter it to finish logging in.`,
+    data: {
+      codeRequired: true,
+      ticket: signLoginTicket(admin._id, nonce),
+      email: admin.email,
+      expiresInMinutes: CODE_TTL_MINUTES,
+      resendAfterSeconds: RESEND_COOLDOWN_SECONDS,
+    },
+  });
+}
+
+const loginAgain = (message = 'This login has expired. Please enter your email and password again.') =>
+  new AppError(message, 401, { code: 'LOGIN_CODE_EXPIRED' });
+
+/** The admin the ticket belongs to, if the ticket is still the newest one for that admin. */
+async function adminForTicket(ticket) {
+  const t = verifyLoginTicket(ticket);
+  if (!t) throw loginAgain();
+  const admin = await Admin.findById(t.id);
+  if (!admin || !admin.loginCode || admin.loginCode.nonce !== t.nonce || !admin.loginCode.codeHash) throw loginAgain();
+  return { admin, nonce: t.nonce };
+}
+
+/** POST /api/auth/login/verify-code   { ticket, code }   admin login STEP 2: the right code logs the admin in. */
+exports.verifyAdminLoginCode = asyncHandler(async (req, res) => {
+  const { ticket, code } = parse(adminLoginCodeSchema, req.body);
+  const { admin, nonce } = await adminForTicket(ticket);
+  const lc = admin.loginCode;
+
+  // Count the attempt FIRST and atomically, so parallel guesses cannot get past the limit
+  const counted = await Admin.updateOne(
+    { _id: admin._id, 'loginCode.nonce': nonce, 'loginCode.attempts': { $lt: MAX_ATTEMPTS } },
+    { $inc: { 'loginCode.attempts': 1 } }
+  );
+  if (counted.modifiedCount === 0) {
+    throw new AppError('Too many wrong codes. Please enter your email and password again.', 429, { code: 'TOO_MANY_ATTEMPTS' });
+  }
+  if (lc.expiresAt.getTime() < Date.now()) {
+    throw new AppError('This code has expired. Ask for a new code.', 400, { code: 'CODE_EXPIRED', errors: { code: 'This code has expired. Ask for a new code.' } });
+  }
+  if (!codeMatches(code, lc.codeHash)) {
+    const left = Math.max(0, MAX_ATTEMPTS - (lc.attempts + 1));
+    const message = left > 0 ? `That code is not correct. ${left} attempt${left === 1 ? '' : 's'} left.` : 'That code is not correct. Please enter your email and password again.';
+    throw new AppError(message, 400, { code: 'INVALID_CODE', errors: { code: message } });
+  }
+
+  // Use the code up: only one request can ever log in with it
+  const used = await Admin.updateOne({ _id: admin._id, 'loginCode.nonce': nonce }, { $set: { loginCode: NO_LOGIN_CODE } });
+  if (used.modifiedCount !== 1) throw loginAgain('This code has already been used. Please log in again.');
+
+  if (admin.status !== 'active') {
+    const { message, code: problem } = blockedProblem(admin);
+    throw new AppError(message, 403, { code: problem });
+  }
+  return finishLogin(res, admin, 'admin', lc.weakPassword);
+});
+
+/** POST /api/auth/login/resend-code   { ticket }   a new admin login code (once a minute, 5 times per login). */
+exports.resendAdminLoginCode = asyncHandler(async (req, res) => {
+  const { ticket } = parse(adminLoginTicketSchema, req.body);
+  const { admin, nonce } = await adminForTicket(ticket);
+  const lc = admin.loginCode;
+
+  const wait = cooldownRemainingSeconds(lc.sentAt);
+  if (wait > 0) throw new AppError(`Please wait ${wait} seconds before asking for a new code.`, 429, { code: 'RESEND_TOO_SOON' });
+  if (lc.resends >= MAX_RESENDS) throw loginAgain('Too many codes were sent. Please enter your email and password again.');
+
+  const { code, codeHash, expiresAt, sentAt } = newCode();
+  const updated = await Admin.updateOne(
+    { _id: admin._id, 'loginCode.nonce': nonce, 'loginCode.resends': lc.resends },
+    { $set: { 'loginCode.codeHash': codeHash, 'loginCode.expiresAt': expiresAt, 'loginCode.sentAt': sentAt, 'loginCode.attempts': 0 }, $inc: { 'loginCode.resends': 1 } }
+  );
+  if (updated.modifiedCount !== 1) throw loginAgain();
+  await sendAdminLoginCode(admin, code);
+  res.json({
+    success: true,
+    message: `A new code is on its way to ${maskEmail(admin.email)}.`,
+    data: { expiresInMinutes: CODE_TTL_MINUTES, resendAfterSeconds: RESEND_COOLDOWN_SECONDS },
+  });
 });
 
 // ---------- forgot password ----------
@@ -450,5 +563,5 @@ exports.logout = (req, res) => {
 
 /** GET /api/auth/me - the current user (used by the frontend on every page load) */
 exports.me = asyncHandler(async (req, res) => {
-  res.json({ success: true, data: { user: await accountJson(req.user) } });
+  res.json({ success: true, data: { user: await accountJson(req.user), sessionTimeoutMinutes: SESSION_TIMEOUT_MINUTES } });
 });

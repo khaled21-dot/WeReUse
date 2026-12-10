@@ -38,7 +38,7 @@ export function ToastProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 sm:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[65] flex flex-col items-center gap-2 p-4 pb-24 sm:items-end sm:pb-28"
       >
         {toasts.map((t) => {
           const { icon: Icon, bar, text } = STYLES[t.type] || STYLES.info;

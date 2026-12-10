@@ -98,7 +98,7 @@ export default function EmailCodeForm({
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
-        placeholder="123456"
+        placeholder="******"
         inputClassName="text-center font-display text-2xl font-bold tracking-[0.4em]"
       />
 

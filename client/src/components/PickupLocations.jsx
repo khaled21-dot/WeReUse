@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Loader2, Map as MapIcon, MapPin, Plus, Trash2 } from 'lucide-react';
-import { MapSpotField } from './map';
+import { ExternalLink, Loader2, MapPin, Trash2 } from 'lucide-react';
+import PickupSpotForm from './PickupSpotForm';
 import { formatAccuracy, hasSpot, mapLinkFor } from '../utils/map';
 import Alert from './Alert';
 import { useToast } from '../context/ToastContext';
@@ -13,12 +13,6 @@ export default function PickupLocations() {
   const toast = useToast();
   const [locations, setLocations] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [label, setLabel] = useState('');
-  const [details, setDetails] = useState('');
-  const [spot, setSpot] = useState(null); // { lat, lng, accuracy, address } - the exact place on the map
-  const [showMap, setShowMap] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
 
   useEffect(() => {
@@ -27,30 +21,6 @@ export default function PickupLocations() {
       .then((res) => setLocations(res.data.data.pickupLocations))
       .catch((err) => setLoadError(parseApiError(err).message));
   }, []);
-
-  const add = async (e) => {
-    e.preventDefault();
-    const name = label.trim();
-    if (name.length < 2) return setErrors({ label: 'Enter a place name (at least 2 characters)' });
-    setErrors({});
-    setAdding(true);
-    try {
-      const res = await pickupApi.add({ label: name, details: details.trim(), ...(hasSpot(spot) ? spot : {}) });
-      setLocations(res.data.data.pickupLocations);
-      setLabel('');
-      setDetails('');
-      setSpot(null);
-      setShowMap(false);
-      toast.success('Pickup location added.');
-    } catch (err) {
-      const parsed = parseApiError(err);
-      const f = parsed.fieldErrors;
-      setErrors({ label: f.label, details: f.details, form: f.label || f.details ? '' : f.lat || f.lng || parsed.message });
-    } finally {
-      setAdding(false);
-    }
-    return undefined;
-  };
 
   const remove = async (id) => {
     setRemoving(id);
@@ -119,62 +89,14 @@ export default function PickupLocations() {
       )}
 
       {locations && !full && (
-        <form onSubmit={add} noValidate className="mt-4 grid gap-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-start">
-          <div className="sm:col-span-3">
-            {showMap ? (
-              <MapSpotField value={spot} onChange={setSpot} idPrefix="pickup" />
-            ) : (
-              <button type="button" onClick={() => setShowMap(true)} className="btn btn-secondary !py-1.5 text-sm">
-                <MapIcon className="h-4 w-4" aria-hidden="true" />
-                Pin the exact spot on the map (recommended)
-              </button>
-            )}
-          </div>
-          <div>
-            <label htmlFor="pickup-label" className="label">
-              Place
-            </label>
-            <input
-              id="pickup-label"
-              className="input"
-              maxLength={60}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="e.g. Library main gate"
-              aria-invalid={errors.label ? 'true' : 'false'}
-              aria-describedby={errors.label ? 'pickup-label-error' : undefined}
-            />
-            {errors.label && (
-              <p id="pickup-label-error" className="mt-1 text-[13px] font-medium text-coral-600">
-                {errors.label}
-              </p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="pickup-details" className="label">
-              Details <span className="font-normal text-ink-faint">(optional)</span>
-            </label>
-            <input
-              id="pickup-details"
-              className="input"
-              aria-invalid={errors.details ? 'true' : 'false'}
-              maxLength={200}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="e.g. Weekdays after 2 pm"
-            />
-            {errors.details && <p className="mt-1 text-[13px] font-medium text-coral-600">{errors.details}</p>}
-          </div>
-          <button type="submit" disabled={adding} className="btn btn-secondary sm:mt-[1.85rem]">
-            {adding ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-            Add
-          </button>
-        </form>
-      )}
-      {errors.form && (
-        <p role="alert" className="mt-2 text-[13px] font-medium text-coral-600">
-          {errors.form}
-        </p>
+        <div className="mt-4">
+          <PickupSpotForm
+            onAdded={(list) => {
+              setLocations(list);
+              toast.success('Pickup location added.');
+            }}
+          />
+        </div>
       )}
     </section>
   );

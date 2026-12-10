@@ -42,6 +42,10 @@ const listingSchema = new Schema(
     },
 
     status: { type: String, enum: LISTING_STATUSES, default: 'available', index: true },
+
+    // Where buyers can collect THIS item: ids of the seller's saved pickup locations (users.pickupLocations).
+    // Empty = any of the seller's pickup locations.
+    pickupSpots: { type: [Schema.Types.ObjectId], default: [] },
   },
   { timestamps: true }
 );

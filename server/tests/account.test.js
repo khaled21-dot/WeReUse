@@ -31,6 +31,7 @@ const { saveIdCard } = require('../src/utils/fileStore');
 const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
 const { lastCodeFor, outbox } = require('../src/utils/mailer');
 const { _test: mapTest } = require('../src/controllers/mapController');
+const { loginAdmin } = require('./adminLogin');
 
 const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 const b64 = (n) => crypto.randomBytes(n).toString('base64');
@@ -87,7 +88,7 @@ before(async () => {
     idCardImageUrl: adminFile,
   });
   const agent = request.agent(app);
-  assert.equal((await agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@12345' })).status, 200);
+  assert.equal((await loginAdmin(agent, 'admin@example.com', 'Admin@12345')).status, 200);
   admin = { agent, id: String(doc._id) };
   category = (await admin.agent.post('/api/admin/categories').send({ name: 'Electronics', isActive: true })).body.data.category.id;
 
@@ -165,7 +166,7 @@ describe('forgot password', () => {
     const code = lastCodeFor('admin@example.com');
     const ok = await request(app).post('/api/auth/reset-password').send({ email: 'admin@example.com', code, newPassword: 'Admin@54321', confirmPassword: 'Admin@54321' });
     assert.equal(ok.status, 200);
-    assert.equal((await admin.agent.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Admin@54321' })).status, 200);
+    assert.equal((await loginAdmin(admin.agent, 'admin@example.com', 'Admin@54321')).status, 200);
   });
 });
 
