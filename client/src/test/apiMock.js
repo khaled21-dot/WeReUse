@@ -81,6 +81,9 @@ export function resetApiMocks() {
   adminApi.teamUnread.mockImplementation(() => ok({ count: 0 }));
   siteApi.get.mockImplementation(() => ok({ about: 'About WeReUse', vision: '', contact: {} })); // the footer loads it
   pickupApi.list.mockImplementation(() => ok({ pickupLocations: [] }));
+  // the Listings page (the home page after login) loads both on open
+  categoryApi.listActive.mockImplementation(() => ok({ categories: [] }));
+  listingApi.list.mockImplementation(() => ok({ listings: [], pagination: { page: 1, pages: 1, total: 0 } }));
   mapApi.pickupSpots.mockImplementation(() => ok({ spots: [], total: 0 }));
   adminApi.stats.mockImplementation(() => ok({ stats: { pending: 0, verified: 0, rejected: 0, total: 0 } }));
 }

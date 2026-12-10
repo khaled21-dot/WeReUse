@@ -236,9 +236,9 @@ encrypted (the whole team must read it), and the page says so.
   so a fake header cannot dodge the limits. IPv6 addresses are grouped per /64.
 - **Privacy:** encrypted chats, no e-mail addresses in public profiles. Student ID numbers and pickup
   locations only for verified accounts. One-time QR links are hidden from the request log.
-- **Dependencies:** the server's `npm audit` is clean (mongoose 9, zod 4, patched Socket.IO). The website code
-  that visitors download is clean too; the few remaining warnings are in the build/test tools (vite, vitest),
-  which never reach users.
+- **Dependencies:** `npm audit` reports 0 vulnerabilities for both the server (mongoose 9, zod 4, patched
+  Socket.IO) and the website, including its build/test tools (Vite 8, Vitest 5). GitHub Dependabot alerts,
+  Dependabot security updates, secret scanning and push protection are switched on for this repo.
 
 ### Security checks (tested)
 
