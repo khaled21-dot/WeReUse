@@ -13,7 +13,7 @@ const { signToken, setAuthCookie } = require('../utils/token');
 const { sendVerificationEmail } = require('../utils/mailer');
 const { emailInUse } = require('../utils/accountLookup');
 const { saveAvatar, deleteAvatar, sendStoredFile } = require('../utils/fileStore');
-const { detectImageType } = require('../utils/imageType');
+const { cleanImage } = require('../utils/cleanImage');
 const {
   CODE_TTL_MINUTES,
   MAX_ATTEMPTS,
@@ -260,15 +260,15 @@ exports.uploadAvatar = asyncHandler(async (req, res) => {
     const message = 'Choose a photo to upload.';
     throw new AppError(message, 400, { code: 'NO_FILE', errors: { avatar: message } });
   }
-  // trust the bytes, not the file name or the Content-Type the browser sent
-  const ext = detectImageType(req.file.buffer);
-  if (!ext) {
+  // trust the decoded picture, not the file name or the Content-Type the browser sent; store a clean copy
+  const image = await cleanImage(req.file.buffer);
+  if (!image) {
     const message = 'This file is not a valid JPG or PNG image.';
     throw new AppError(message, 400, { code: 'INVALID_FILE_TYPE', errors: { avatar: message } });
   }
 
   const Model = modelFor(req.user);
-  const filename = await saveAvatar(req.file.buffer, ext);
+  const filename = await saveAvatar(image.buffer, image.ext);
   const previous = req.user.avatar;
   try {
     await Model.updateOne({ _id: req.user._id }, { $set: { avatar: filename } });

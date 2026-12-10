@@ -16,6 +16,7 @@ const {
 } = require('../utils/validators');
 const { saveListingImage, deleteListingImages, sendStoredFile } = require('../utils/fileStore');
 const { detectImageType } = require('../utils/imageType');
+const { cleanUploadedFiles } = require('../utils/cleanImage');
 const { MAX_LISTING_IMAGES } = require('../utils/listingConstants');
 const { presentPickup, spotsForListing, ownSpotIds } = require('../utils/pickup');
 
@@ -156,10 +157,13 @@ exports.getListing = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { listing: view } });
 });
 
-const imageProblem = (files) => {
+const NOT_A_PHOTO = 'One of the files is not a valid JPG or PNG image.';
+
+/** Checks the item photos; real photos are replaced by clean copies (utils/cleanImage.js) before saving */
+const imageProblem = async (files) => {
   if (files.length === 0) return 'Add at least one photo of the item.';
   if (files.length > MAX_LISTING_IMAGES) return `You can add up to ${MAX_LISTING_IMAGES} photos.`;
-  if (files.some((f) => !detectImageType(f.buffer))) return 'One of the files is not a valid JPG or PNG image.';
+  if (!(await cleanUploadedFiles(files))) return NOT_A_PHOTO;
   return '';
 };
 
@@ -188,7 +192,7 @@ exports.createListing = asyncHandler(async (req, res) => {
     if (!err.fieldErrors) throw err;
     fieldErrors = { ...err.fieldErrors };
   }
-  const photoError = imageProblem(files);
+  const photoError = await imageProblem(files);
   if (photoError) fieldErrors.images = photoError;
   if (Object.keys(fieldErrors).length) {
     throw new AppError('Please fix the highlighted fields.', 400, { code: 'VALIDATION_ERROR', errors: fieldErrors });
@@ -251,7 +255,7 @@ exports.updateListing = asyncHandler(async (req, res) => {
   if (!fieldErrors.images) {
     if (total === 0) fieldErrors.images = 'Keep or add at least one photo of the item.';
     else if (total > MAX_LISTING_IMAGES) fieldErrors.images = `You can have up to ${MAX_LISTING_IMAGES} photos.`;
-    else if (files.some((f) => !detectImageType(f.buffer))) fieldErrors.images = 'One of the files is not a valid JPG or PNG image.';
+    else if (!(await cleanUploadedFiles(files))) fieldErrors.images = NOT_A_PHOTO;
   }
   if (Object.keys(fieldErrors).length) {
     throw new AppError('Please fix the highlighted fields.', 400, { code: 'VALIDATION_ERROR', errors: fieldErrors });

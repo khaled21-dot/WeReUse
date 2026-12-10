@@ -33,8 +33,8 @@ const { lastCodeFor } = require('../src/utils/mailer');
 const { setReader } = require('../src/utils/autoVerify/idReader');
 const { whenIdle } = require('../src/utils/autoVerify/service');
 const { loginAdmin } = require('./adminLogin');
+const { jpg } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
-const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 
 // What the fake reader "sees" on the card
 const cardFor = (name, reg) => ({ text: `DAFFODIL INTERNATIONAL UNIVERSITY\nStudent ID Card\nName: ${name.toUpperCase()}\nID: ${reg}\nDepartment: CSE`, confidence: 85 });

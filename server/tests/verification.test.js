@@ -32,8 +32,8 @@ const { setReader, setBarcodeReader } = require('../src/utils/autoVerify/idReade
 const { combine } = require('../src/utils/autoVerify/reuseAiIdCheck');
 const { whenIdle, resumePending } = require('../src/utils/autoVerify/service');
 const { loginAdmin } = require('./adminLogin');
+const { jpg } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
-const jpg = (fill = 7) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, fill)]);
 const cardFor = (name, reg) => ({ text: `DAFFODIL INTERNATIONAL UNIVERSITY\nName: ${name.toUpperCase()}\nID: ${reg}\nDepartment: CSE`, confidence: 85 });
 // fakes: what the OCR "reads" and what the barcode reader "sees"
 let seen = () => ({ text: '', confidence: 0 });

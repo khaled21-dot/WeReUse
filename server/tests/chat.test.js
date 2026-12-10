@@ -34,6 +34,7 @@ const { lastCodeFor } = require('../src/utils/mailer');
 const crypto = require('crypto');
 const ChatKey = require('../src/models/ChatKey');
 const { loginAdmin } = require('./adminLogin');
+const { jpg } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
 // End-to-end encryption: the server only ever sees key ids and opaque ciphertext, so random bytes stand in
 // for what the browser would send (the real encryption is tested in the client).
@@ -49,7 +50,6 @@ async function setUpChatKey(student, password = 'Passw0rdOK') {
 }
 const sealed = (from, to) => ({ encrypted: { ct: b64(48), iv: b64(12), senderKeyId: from.keyId, recipientKeyId: to.keyId } });
 
-const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 
 let admin;
 let category;

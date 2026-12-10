@@ -32,8 +32,8 @@ const { createPlaceholderIdCard } = require('../src/utils/placeholderIdCard');
 const { lastCodeFor, outbox } = require('../src/utils/mailer');
 const { _test: mapTest } = require('../src/controllers/mapController');
 const { loginAdmin } = require('./adminLogin');
+const { jpg } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
-const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 const b64 = (n) => crypto.randomBytes(n).toString('base64');
 
 let admin;

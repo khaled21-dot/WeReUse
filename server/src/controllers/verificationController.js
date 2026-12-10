@@ -7,7 +7,7 @@ const { saveIdCard, deleteIdCard } = require('../utils/fileStore');
 const sendIdCard = require('../utils/sendIdCard');
 const { toRegKey } = require('../utils/regKey');
 const { regKeyInUse } = require('../utils/accountLookup');
-const { detectImageType } = require('../utils/imageType');
+const { cleanImage } = require('../utils/cleanImage');
 const { AUTO_VERIFY } = require('../config/env');
 const { enqueue: enqueueAutoVerification } = require('../utils/autoVerify/service');
 
@@ -33,8 +33,10 @@ exports.resubmit = asyncHandler(async (req, res) => {
   }
 
   if (!req.file) throw idCardError('Please upload a new photo of your university ID card.');
-  const ext = detectImageType(req.file.buffer);
-  if (!ext) throw idCardError('That file is not a valid JPG or PNG image.');
+  const image = await cleanImage(req.file.buffer); // a real photo only; stored as a clean copy
+  if (!image) throw idCardError('That file is not a valid JPG or PNG image.');
+  req.file.buffer = image.buffer;
+  const { ext } = image;
 
   // A different spelling of the same number (241-35-032 / 24135032) counts as the same number
   const newRegKey = universityRegNumber ? toRegKey(universityRegNumber) : null;

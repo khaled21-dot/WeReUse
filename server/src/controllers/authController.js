@@ -12,7 +12,7 @@ const { lockFor, recordFailure, clearFailures, durationText } = require('../util
 const { isWeakPassword } = require('../utils/weakPasswords');
 const { signToken, setAuthCookie, clearAuthCookie, signLoginTicket, verifyLoginTicket, SESSION_TIMEOUT_MINUTES } = require('../utils/token');
 const { saveIdCard, deleteIdCard } = require('../utils/fileStore');
-const { detectImageType } = require('../utils/imageType');
+const { cleanImage } = require('../utils/cleanImage');
 const { toRegKey } = require('../utils/regKey');
 const { emailInUse, regKeyInUse } = require('../utils/accountLookup');
 const { freeRejectedAccounts } = require('../utils/accountCleanup');
@@ -80,8 +80,10 @@ exports.register = asyncHandler(async (req, res) => {
 
   // University registration number and ID card photo are both REQUIRED
   if (!req.file) throw idCardError('Please upload a photo of your university ID card.');
-  const ext = detectImageType(req.file.buffer);
-  if (!ext) throw idCardError('That file is not a valid JPG or PNG image.');
+  const image = await cleanImage(req.file.buffer); // a real photo only; stored as a clean copy
+  if (!image) throw idCardError('That file is not a valid JPG or PNG image.');
+  req.file.buffer = image.buffer;
+  const { ext } = image;
 
   // One account per registration number: compared in a normalised form, against students AND admins
   const regKey = toRegKey(data.universityRegNumber);

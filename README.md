@@ -225,8 +225,9 @@ encrypted (the whole team must read it), and the page says so.
   controllers (chats, orders, items, ID cards). Admin routes need an admin.
 - **Input:** zod validation on every endpoint; `$`/`.` and `__proto__`/`constructor` keys are stripped
   (NoSQL injection, prototype pollution); body size limits.
-- **Uploads:** JPG/PNG checked by their bytes, size-limited, renamed randomly, never public (served only
-  after a login check). ID cards only to the owner and admins.
+- **Uploads:** JPG/PNG only: every image is fully decoded and saved as a fresh copy (`utils/cleanImage.js`),
+  so fake or broken files are refused and hidden data and EXIF/GPS location are removed. Size-limited,
+  renamed randomly, never public (served only after a login check). ID cards only to the owner and admins.
 - **Browser:** Content-Security-Policy (only this site's scripts; no framing), HSTS, nosniff,
   Referrer-Policy and Permissions-Policy on every page (`utils/securityHeaders.js`, `client/vercel.json`),
   helmet on the API.

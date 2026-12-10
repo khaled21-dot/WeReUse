@@ -32,9 +32,9 @@ const { isWeakPassword } = require('../src/utils/weakPasswords');
 const { pageSecurityHeaders } = require('../src/utils/securityHeaders');
 const sanitize = require('../src/middleware/sanitize');
 const { loginAdmin } = require('./adminLogin');
+const { jpg } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
 const STRONG = 'Lantern-Orbit-58';
-const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
 
 before(async () => {
   await connectDB();

@@ -9,7 +9,7 @@ const sendIdCard = require('../utils/sendIdCard');
 const { toRegKey } = require('../utils/regKey');
 const { emailInUse, regKeyInUse } = require('../utils/accountLookup');
 const { saveIdCard, deleteIdCard } = require('../utils/fileStore');
-const { detectImageType } = require('../utils/imageType');
+const { cleanImage } = require('../utils/cleanImage');
 const {
   parse,
   rejectSchema,
@@ -160,8 +160,10 @@ exports.createAdmin = asyncHandler(async (req, res) => {
   const data = parse(createAdminSchema, req.body);
 
   if (!req.file) throw idCardError('Please upload a photo of the admin\'s university ID card.');
-  const ext = detectImageType(req.file.buffer);
-  if (!ext) throw idCardError('That file is not a valid JPG or PNG image.');
+  const image = await cleanImage(req.file.buffer); // a real photo only; stored as a clean copy
+  if (!image) throw idCardError('That file is not a valid JPG or PNG image.');
+  req.file.buffer = image.buffer;
+  const { ext } = image;
 
   // the email is the login name and the registration number identifies one person:
   // both must be unused by students AND admins

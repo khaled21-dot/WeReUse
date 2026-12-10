@@ -37,12 +37,9 @@ const { purgeExpiredPendingRegistrations } = require('../src/utils/pendingRegist
 const { toRegKey } = require('../src/utils/regKey');
 const { requireVerified } = require('../src/middleware/auth');
 const { loginAdmin } = require('./adminLogin');
+const { jpg, png } = require('./images'); // small REAL photos: uploads are decoded and re-saved
 
 // ---------- helpers ----------
-const jpg = () =>
-  Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]), Buffer.alloc(300, 7)]);
-const png = () =>
-  Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 9)]);
 const JPG = () => ({ buf: jpg(), name: 'id.jpg', type: 'image/jpeg' });
 
 function register(agent, overrides = {}, file = JPG()) {
