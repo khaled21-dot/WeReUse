@@ -240,6 +240,20 @@ encrypted (the whole team must read it), and the page says so.
   that visitors download is clean too; the few remaining warnings are in the build/test tools (vite, vitest),
   which never reach users.
 
+### Security checks (tested)
+
+Each check below is tried as an attack by `server/tests/securityChecks.test.js` (run with `npm test` in `server/`).
+
+| # | What we tried | Result |
+|---|---|---|
+| 1 | Typing `/admin` in the address bar | Without an admin login only the login screen shows; every admin API call answers 401/403 |
+| 2 | Changing an ID in the URL (another user's item, chat, order, notification, pickup spot, ID card) | Refused (403/404); 14 admin routes checked too |
+| 3 | Looking for API keys in the browser | None: secrets (database, JWT, mail, proxy secret) stay on the server and never reach the website code |
+| 4 | A `<script>` in the name or email when signing up | Email must be a real address; names are stored and shown as plain text, so a script never runs |
+| 5 | Uploading a non-photo (renamed file, fake JPG/PNG header, HTML hidden after a real photo) | Refused; real photos are saved as clean copies without hidden data or GPS location |
+| 6 | `.env` in git | Secret `.env` files are ignored (`.gitignore`); only `server/.env.example` (placeholders) and `client/.env.production` (one public setting, no secrets) are in git |
+| 7 | Database queries in fields (`{"$ne": null}` login, `$gt`, `.*`, slow regex, `__proto__`) | Operators are stripped or refused, text search is escaped; no login bypass, no data leak |
+
 ## 18. Admin login code and session timeout
 
 - **Two-step admin login:** after the right password, admins get a **6-digit code by e-mail** and must enter
