@@ -28,7 +28,8 @@ export const siteApi = {
 export const adminApi = {
   stats: () => api.get('/admin/stats'),
   admins: () => api.get('/admin/admins'), // the admin team (every admin can see it)
-  removeAdmin: (adminId, reason) => api.delete(`/admin/admins/${adminId}`, { data: { reason } }), // another admin, never yourself
+  // another admin, never yourself. mode: 'student' (stays as a student, default) | 'delete' (account removed)
+  removeAdmin: (adminId, { mode = 'student', reason = '' } = {}) => api.delete(`/admin/admins/${adminId}`, { data: { mode, reason } }),
   // admin messages: private chats between admins
   teamChats: () => api.get('/admin/team-chats'),
   teamUnread: () => api.get('/admin/team-chats/unread-count'),

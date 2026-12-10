@@ -157,9 +157,9 @@ describe('Remove admin', () => {
     expect(screen.queryByRole('button', { name: 'Remove admin Site Admin' })).not.toBeInTheDocument();
   });
 
-  it('asks first, then removes the admin with the reason; Cancel does nothing', async () => {
+  it('asks first; by default the admin stays as a student; Cancel does nothing', async () => {
     const user = userEvent.setup();
-    adminApi.removeAdmin.mockImplementation(() => ok({}, 'Rina Akter is no longer an admin. Their account was removed.'));
+    adminApi.removeAdmin.mockImplementation(() => ok({ mode: 'student' }));
     renderApp('/admin/admins');
     await screen.findByRole('list', { name: 'Admin list' });
 
@@ -169,12 +169,25 @@ describe('Remove admin', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove admin Rina Akter' }));
     const panel = screen.getByRole('group', { name: 'Remove Rina Akter' });
-    expect(panel).toHaveTextContent('This cannot be undone');
-    await user.type(within(panel).getByLabelText(/Reason/), 'Left the team');
-    await user.click(within(panel).getByRole('button', { name: 'Yes, remove Rina' }));
-    expect(adminApi.removeAdmin).toHaveBeenCalledWith('a2', 'Left the team');
+    expect(within(panel).getByRole('radio', { name: /Keep them as a student/ })).toBeChecked();
+    await user.type(within(panel).getByLabelText(/Reason/), 'Back to studies');
+    await user.click(within(panel).getByRole('button', { name: 'Yes, make Rina a student' }));
+    expect(adminApi.removeAdmin).toHaveBeenCalledWith('a2', { mode: 'student', reason: 'Back to studies' });
     await waitFor(() => expect(screen.queryByText('Rina Akter')).not.toBeInTheDocument());
     expect(within(screen.getByRole('list', { name: 'Admin list' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('can delete the account completely instead', async () => {
+    const user = userEvent.setup();
+    adminApi.removeAdmin.mockImplementation(() => ok({ mode: 'delete' }));
+    renderApp('/admin/admins');
+    await screen.findByRole('list', { name: 'Admin list' });
+    await user.click(screen.getByRole('button', { name: 'Remove admin Karim Uddin' }));
+    const panel = screen.getByRole('group', { name: 'Remove Karim Uddin' });
+    await user.click(within(panel).getByRole('radio', { name: /Delete their account completely/ }));
+    expect(panel).toHaveTextContent('This cannot be undone');
+    await user.click(within(panel).getByRole('button', { name: "Yes, delete Karim's account" }));
+    expect(adminApi.removeAdmin).toHaveBeenCalledWith('a3', { mode: 'delete', reason: '' });
   });
 
   it('shows the server refusal (e.g. the last active admin)', async () => {
@@ -183,7 +196,7 @@ describe('Remove admin', () => {
     renderApp('/admin/admins');
     await screen.findByRole('list', { name: 'Admin list' });
     await user.click(screen.getByRole('button', { name: 'Remove admin Rina Akter' }));
-    await user.click(screen.getByRole('button', { name: 'Yes, remove Rina' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, make Rina a student' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('last active admin');
     expect(screen.getByText('Rina Akter')).toBeInTheDocument();
   });

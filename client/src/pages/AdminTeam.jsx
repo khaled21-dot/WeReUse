@@ -18,18 +18,33 @@ function addedText(addedBy) {
   return addedBy.name ? `${how} by ${addedBy.name}` : how;
 }
 
-/** "Remove admin": asks first, says exactly what happens, takes an optional reason (kept in the audit log) */
+const REMOVE_MODES = [
+  {
+    value: 'student',
+    label: 'Keep them as a student',
+    text: 'They lose the admin role and stay as a regular student with the same e-mail and password. Their items, chats, orders and wallet stay. Their admin messages are removed.',
+  },
+  {
+    value: 'delete',
+    label: 'Delete their account completely',
+    text: 'Their account is deleted together with their items, chats, wallet and admin messages. This cannot be undone.',
+  },
+];
+
+/** "Remove admin": asks first, offers "keep as student" (default) or "delete", takes an optional reason (audit log) */
 function RemoveAdminPanel({ admin, onRemoved, onCancel }) {
   const toast = useToast();
+  const [mode, setMode] = useState('student');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const first = admin.name.split(' ')[0];
 
   const remove = async () => {
     setBusy(true);
     setError('');
     try {
-      const res = await adminApi.removeAdmin(admin.id, reason.trim());
+      const res = await adminApi.removeAdmin(admin.id, { mode, reason: reason.trim() });
       toast.success(res.data.message);
       onRemoved(admin.id);
     } catch (err) {
@@ -41,10 +56,19 @@ function RemoveAdminPanel({ admin, onRemoved, onCancel }) {
   return (
     <div role="group" aria-label={`Remove ${admin.name}`} className="mt-3 rounded-lg border border-coral-600/40 bg-coral-50 p-3.5 text-sm">
       <p className="font-semibold text-coral-800">Remove {admin.name} as an admin?</p>
-      <p className="mt-1 text-ink-soft">
-        Their admin account is deleted and they are logged out everywhere. Their marketplace account (items, chats, wallet) and
-        their admin messages are deleted too. The audit log keeps what they did. This cannot be undone.
-      </p>
+      <p className="mt-1 text-ink-soft">They are logged out of the admin account at once. The audit log keeps what they did.</p>
+      <fieldset className="mt-3 space-y-2">
+        <legend className="sr-only">What happens to {admin.name}</legend>
+        {REMOVE_MODES.map((m) => (
+          <label key={m.value} className={`flex cursor-pointer gap-2.5 rounded-lg border p-2.5 ${mode === m.value ? 'border-coral-600/60 bg-surface' : 'border-line'}`}>
+            <input type="radio" name={`remove-mode-${admin.id}`} value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} className="mt-0.5" />
+            <span>
+              <span className="block font-semibold text-ink">{m.label}</span>
+              <span className="block text-ink-soft">{m.text}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <label htmlFor={`remove-reason-${admin.id}`} className="label mt-3">
         Reason <span className="font-normal text-ink-faint">(optional, kept in the audit log)</span>
       </label>
@@ -57,7 +81,7 @@ function RemoveAdminPanel({ admin, onRemoved, onCancel }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={remove} disabled={busy} className="btn btn-danger !py-1.5 text-sm">
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          Yes, remove {admin.name.split(' ')[0]}
+          {mode === 'student' ? `Yes, make ${first} a student` : `Yes, delete ${first}'s account`}
         </button>
         <button type="button" onClick={onCancel} disabled={busy} className="btn btn-ghost !py-1.5 text-sm">
           Cancel

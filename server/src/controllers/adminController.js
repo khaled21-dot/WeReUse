@@ -366,11 +366,14 @@ exports.getAdminIdCard = asyncHandler(async (req, res, next) => {
 });
 
 // ---------- deleting a student / removing an admin ----------
-const { deleteStudentCompletely, removeAdminCompletely } = require('../utils/accountCleanup');
+const { deleteStudentCompletely, removeAdminCompletely, demoteAdminToStudent } = require('../utils/accountCleanup');
 
 /**
- * DELETE /api/admin/admins/:id   { reason? } - any admin may remove ANOTHER admin (never themselves,
- * never the last active admin). The admin, their marketplace account and their admin chats are removed.
+ * DELETE /api/admin/admins/:id   { mode?: "student" | "delete", reason? }
+ * Any admin may remove ANOTHER admin (never themselves, never the last active admin).
+ *  - "student" (default): they lose the admin role and stay as a regular student, keeping their items,
+ *    chats, wallet and login (utils/accountCleanup demoteAdminToStudent)
+ *  - "delete": the account and everything in it is removed (removeAdminCompletely)
  */
 exports.removeAdmin = asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -378,20 +381,29 @@ exports.removeAdmin = asyncHandler(async (req, res) => {
   if (String(id) === String(req.user._id)) {
     throw new AppError('You cannot remove your own admin account. Ask another admin to do it.', 409, { code: 'SELF' });
   }
+  const mode = (req.body && req.body.mode) || 'student';
+  if (mode !== 'student' && mode !== 'delete') {
+    throw new AppError('Choose whether they stay as a student or are deleted.', 400, { code: 'VALIDATION_ERROR', errors: { mode: 'Choose student or delete' } });
+  }
   const target = await Admin.findById(id).select('+passwordHash'); // complete copy, in case it must be put back
   if (!target) throw new AppError('Admin not found.', 404);
   const reason = String((req.body && req.body.reason) || '').trim().slice(0, 300);
 
-  const removed = await removeAdminCompletely(target);
-  if (!removed) throw new AppError('Admin not found.', 404);
+  const done = mode === 'student' ? await demoteAdminToStudent(target, { by: req.user._id }) : await removeAdminCompletely(target);
+  if (!done) throw new AppError('Admin not found.', 404);
   await AdminActionLog.create({
     adminId: req.user._id,
-    actionType: 'remove_admin',
+    actionType: mode === 'student' ? 'demote_admin' : 'remove_admin',
     targetType: 'admin',
     targetId: target._id,
-    details: `${removed.name} (${removed.email})${reason ? ` - ${reason}` : ''}`.slice(0, 500),
+    details: `${done.name} (${done.email})${reason ? ` - ${reason}` : ''}`.slice(0, 500),
   }).catch((err) => console.error('Could not log the admin removal:', err.message));
-  res.json({ success: true, message: `${removed.name} is no longer an admin. Their account was removed.` });
+
+  const message =
+    mode === 'student'
+      ? `${done.name} is no longer an admin. They stay as a student and log in with the same e-mail and password.`
+      : `${done.name} is no longer an admin. Their account was deleted.`;
+  res.json({ success: true, message, data: { mode, userId: done.userId || null } });
 });
 
 /** DELETE /api/admin/users/:id   { reason? } - removes a student and everything that belongs to them */

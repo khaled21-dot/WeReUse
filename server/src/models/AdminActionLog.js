@@ -35,6 +35,7 @@ const adminActionLogSchema = new Schema({
       'handle_report',
       'delete_user',
       'remove_admin',
+      'demote_admin',
       'update_site_info',
     ],
     required: true,

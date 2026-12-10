@@ -173,7 +173,7 @@ describe('Removing an admin', () => {
     assert.ok(staff);
     assert.equal(await AdminChatCount(), 1); // first <-> second, from the tests above
 
-    const res = await firstAgent.delete(`/api/admin/admins/${second._id}`).send({ reason: 'Left the team' });
+    const res = await firstAgent.delete(`/api/admin/admins/${second._id}`).send({ mode: 'delete', reason: 'Left the team' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
 
     assert.equal(await Admin.exists({ _id: second._id }), null);
@@ -188,6 +188,60 @@ describe('Removing an admin', () => {
     assert.match(log.details, /Second Admin \(second-admin@example\.com\) - Left the team/);
     const list = await firstAgent.get('/api/admin/admins');
     assert.ok(!list.body.data.admins.some((a) => a.email === 'second-admin@example.com'));
+  });
+
+  it('by default the admin stays as a regular student: same login, items, chats and wallet', async () => {
+    const { staffAccountFor } = require('../src/utils/staffAccount');
+    const file = await saveIdCard(createPlaceholderIdCard(), 'png');
+    const fourth = await Admin.create({ name: 'Fourth Admin', email: 'fourth-admin@example.com', phone: '01712345605', passwordHash: await Admin.hashPassword('Admin@12345'), universityRegNumber: 'ADMIN-0205', idCardImageUrl: file });
+    const fourthAgent = request.agent(app);
+    assert.equal((await loginAdmin(fourthAgent, 'fourth-admin@example.com', 'Admin@12345')).status, 200);
+    const staff = await staffAccountFor(fourth);
+    await User.updateOne({ _id: staff._id }, { $set: { walletBalance: 777 } });
+    assert.equal((await fourthAgent.post(`/api/admin/team-chats/${first._id}/messages`).send({ text: 'hi team' })).status, 201);
+
+    const res = await firstAgent.delete(`/api/admin/admins/${fourth._id}`).send({ reason: 'Back to studies' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.mode, 'student');
+    assert.match(res.body.message, /stay as a student/);
+
+    assert.equal(await Admin.exists({ _id: fourth._id }), null);
+    const student = await User.findById(staff._id).lean(); // their marketplace account IS their student account now
+    assert.equal(student.email, 'fourth-admin@example.com');
+    assert.equal(student.universityRegNumber, 'ADMIN-0205');
+    assert.equal(student.staffOf, null);
+    assert.equal(student.verificationStatus, 'verified');
+    assert.equal(student.walletBalance, 777);
+    assert.equal(student.idCardImageUrl, file);
+    assert.equal(await AdminChatCount(), 0); // admin-only chats go with the role
+
+    assert.equal((await fourthAgent.get('/api/admin/admins')).status, 401); // the admin session ended
+    const again = request.agent(app);
+    const login = await again.post('/api/auth/login').send({ email: 'fourth-admin@example.com', password: 'Admin@12345' });
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal(login.body.data.user.role, 'student');
+    assert.equal(login.body.data.user.id, String(staff._id));
+    assert.equal((await again.get('/api/admin/admins')).status, 403);
+
+    const log = await AdminActionLog.findOne({ actionType: 'demote_admin', targetId: fourth._id }).lean();
+    assert.match(log.details, /Fourth Admin \(fourth-admin@example\.com\) - Back to studies/);
+  });
+
+  it('an admin who never used the marketplace gets a new student account with the same login', async () => {
+    const file = await saveIdCard(createPlaceholderIdCard(), 'png');
+    const fifth = await Admin.create({ name: 'Fifth Admin', email: 'fifth-admin@example.com', phone: '01712345606', passwordHash: await Admin.hashPassword('Admin@12345'), universityRegNumber: 'ADMIN-0206', idCardImageUrl: file });
+    assert.equal(await User.exists({ staffOf: fifth._id }), null);
+    assert.equal((await firstAgent.delete(`/api/admin/admins/${fifth._id}`).send({ mode: 'student' })).status, 200);
+    const student = await User.findOne({ email: 'fifth-admin@example.com' }).lean();
+    assert.equal(String(student._id), String(fifth._id));
+    assert.equal((await request(app).post('/api/auth/login').send({ email: 'fifth-admin@example.com', password: 'Admin@12345' })).status, 200);
+  });
+
+  it('refuses an unknown mode', async () => {
+    const third = await Admin.findOne({ email: 'third-admin@example.com' });
+    const res = await firstAgent.delete(`/api/admin/admins/${third._id}`).send({ mode: 'fire' });
+    assert.equal(res.status, 400);
+    assert.ok(await Admin.exists({ _id: third._id }));
   });
 
   it('cannot remove yourself, an unknown admin, or be used by students', async () => {
