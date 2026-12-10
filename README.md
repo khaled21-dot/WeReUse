@@ -254,6 +254,23 @@ Each check below is tried as an attack by `server/tests/securityChecks.test.js` 
 | 6 | `.env` in git | Secret `.env` files are ignored (`.gitignore`); only `server/.env.example` (placeholders) and `client/.env.production` (one public setting, no secrets) are in git |
 | 7 | Database queries in fields (`{"$ne": null}` login, `$gt`, `.*`, slow regex, `__proto__`) | Operators are stripped or refused, text search is escaped; no login bypass, no data leak |
 
+**Before every deploy** run the security scan (about 15 seconds; MongoDB must be running):
+
+```bash
+sh scripts/security-scan.sh
+```
+
+It fails if a secret `.env` file or a secret-looking value (database password, key) is in git, if a security
+test fails, or if `npm audit` finds a high/critical vulnerability in the server or website packages.
+To run it automatically, save this as `.git/hooks/pre-push` and make it executable (`chmod +x`); it then
+blocks a push to the `deploy` remote when the scan fails:
+
+```sh
+#!/bin/sh
+[ "$1" = "deploy" ] || exit 0
+sh "$(git rev-parse --show-toplevel)/scripts/security-scan.sh"
+```
+
 ## 18. Admin login code and session timeout
 
 - **Two-step admin login:** after the right password, admins get a **6-digit code by e-mail** and must enter
