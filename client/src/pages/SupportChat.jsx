@@ -98,9 +98,7 @@ export default function SupportChat() {
 
       <div className="card mt-6 flex h-[min(70vh,40rem)] flex-col overflow-hidden">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <span className="rounded-full border border-line bg-white p-0.5">
-            <LogoMark size={36} />
-          </span>
+          <LogoMark size={40} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{SUPPORT_NAME}</p>
             <p className="text-[13px] text-ink-faint">The admin team usually replies within a day.</p>

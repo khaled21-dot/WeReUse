@@ -133,7 +133,7 @@ const ADMIN_LINKS = [
   { to: '/admin/wallets', label: 'Wallets' },
   { to: '/admin/complaints', label: 'Complaints' },
   { to: '/admin/reports', label: 'Reports' },
-  { to: '/admin/ai', label: 'ReUse AI' },
+  { to: '/admin/ai', label: 'WeReUse AI Assistant' },
   { to: '/admin/admins', label: 'Admins' },
 ];
 

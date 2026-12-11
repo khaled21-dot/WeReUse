@@ -2,7 +2,7 @@ import { Lock, Recycle, ShieldCheck } from 'lucide-react';
 import { LogoMark, Wordmark } from './Logo';
 
 const POINTS = [
-  { icon: ShieldCheck, tone: 'bg-blue-50 text-blue-700', title: 'Verified students only', text: 'ReUse AI checks every university ID card before anyone can post or chat.' },
+  { icon: ShieldCheck, tone: 'bg-blue-50 text-blue-700', title: 'Verified students only', text: 'WeReUse AI Assistant checks every university ID card before anyone can post or chat.' },
   { icon: Lock, tone: 'bg-green-50 text-green-700', title: 'Private by design', text: 'Your ID photo is never public, and chats are end-to-end encrypted.' },
   { icon: Recycle, tone: 'bg-blue-50 text-blue-700', title: 'Reuse beats waste', text: 'Sell, swap or give away things you no longer need.' },
 ];
@@ -15,7 +15,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
         <img src="/logo.png" alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-24 w-[26rem] opacity-[0.07]" />
         <div className="relative">
           <div className="flex items-center gap-3">
-            <LogoMark size={52} />
+            <LogoMark size={60} />
             <Wordmark className="text-2xl" />
           </div>
           <p className="mt-10 max-w-md text-4xl font-bold leading-[1.12] tracking-tight text-ink">Trade with students you can trust.</p>

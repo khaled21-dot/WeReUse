@@ -1,5 +1,5 @@
 /**
- * ReUse AI - build the training data and train / evaluate the price model from the command line.
+ * WeReUse AI Assistant - build the training data and train / evaluate the price model from the command line.
  *
  *   npm run ai:dataset    write a fresh generated dataset to src/ai/data/training-data.json
  *   npm run ai:train      train on the dataset (+ real WeReUse sales when MongoDB is reachable) and print accuracy
@@ -34,7 +34,7 @@ async function main() {
   const assistant = require('../ai/assistant');
   const model = await assistant.train('command line', { includeRealSales: connected });
   const h = model.metrics.holdout;
-  console.log(`\nReUse AI price model trained (${model.algorithm})`);
+  console.log(`\nWeReUse AI Assistant price model trained (${model.algorithm})`);
   console.log(`  rows: ${model.training.syntheticRows} generated + ${model.training.realSales} real sales, ${model.metrics.vocabulary} known words`);
   console.log(`  held-out accuracy: R² ${h.r2.toFixed(3)} (log price), average error ${(h.mape * 100).toFixed(1)}% (৳${h.mae}),`);
   console.log(`                     ${(h.rangeCoverage * 100).toFixed(0)}% of real prices fall inside the suggested fair range`);

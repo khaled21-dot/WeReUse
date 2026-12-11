@@ -1,6 +1,6 @@
 'use strict';
 /**
- * ReUse AI price model - a small machine-learning model written from scratch (no outside AI service).
+ * WeReUse AI Assistant price model - a small machine-learning model written from scratch (no outside AI service).
  *
  * A hybrid of two classic methods, both working on the LOG of the price (so every effect is a
  * percentage - "core i7" +35%, "fair condition" -40% - which is how second-hand prices behave):

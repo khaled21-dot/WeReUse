@@ -24,7 +24,7 @@ export default function PassCard({ user }) {
 
       <div className="px-7 pb-7 pt-5">
         <div className="flex items-center justify-between">
-          <LogoMark size={36} />
+          <LogoMark size={44} />
           <span className="text-sm font-semibold text-ink-soft">Student pass</span>
         </div>
 

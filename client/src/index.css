@@ -138,7 +138,10 @@
     @apply bg-coral-600 text-white shadow-card hover:bg-coral-800;
   }
   .btn-gold {
-    @apply border border-gold-600 bg-gold-400 text-gold-900 hover:bg-gold-300 active:bg-gold-500;
+    /* dark brown text on gold in both themes. Plain `color`, not @apply text-gold-900: @apply would also copy the
+       dark-mode `.dark .text-gold-900` (light gold, for pale boxes) and make the label unreadable on the button. */
+    @apply border border-gold-600 bg-gold-400 hover:bg-gold-300 active:bg-gold-500;
+    color: theme('colors.gold.900');
   }
   .btn-ghost {
     @apply text-ink-soft hover:bg-ink/5 hover:text-ink;
@@ -211,11 +214,7 @@
   box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 /* the logo keeps its white circle on navy, as in the reference design */
-.dark .logo-mark {
-  border-radius: 9999px;
-  background: #fff;
-  padding: 2px;
-}
+/* the logo is transparent and reads well on navy: no white disc behind it in dark mode */
 
 /* coloured text, readable on navy */
 .dark .text-blue-500, .dark .text-blue-600 { color: #6cb6f5; }

@@ -52,7 +52,7 @@ async function start() {
   unblock();
   setInterval(unblock, 60 * 1000).unref();
 
-  // ReUse AI: load the saved price model (or train it - well under a second), then keep it up to date
+  // WeReUse AI Assistant: load the saved price model (or train it - well under a second), then keep it up to date
   reuseAi.start();
   if (!SMTP_HOST && !BREVO_API_KEY) {
     console.warn('E-mail: SMTP is not configured, so verification codes are PRINTED in this terminal instead of being e-mailed.');

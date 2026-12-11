@@ -636,7 +636,10 @@ const moderateUserSchema = z
     if (d.action !== 'restore' && !d.reason) ctx.addIssue({ code: 'custom', path: ['reason'], message: 'Give a reason (the student will see it)' });
   });
 
-// ---- ReUse AI price estimate (the seller's form, or a buyer checking an idea) ----
+// ---- WeReUse AI Assistant price estimate (the seller's form, or a buyer checking an idea) ----
+// ---- the WeReUse AI Assistant chat (floating button): one question or item description ----
+const assistantAskSchema = z.object({ message: plainText('Message', 1, 300) });
+
 const aiEstimateSchema = z.object({
   title: z.string(text('Title')).trim().min(2, 'Write what the item is (at least 2 characters)').max(100, 'Title is too long'),
   category: z.preprocess(emptyToUndefined, objectId('Category').optional()),
@@ -717,4 +720,5 @@ module.exports = {
   moderateUserSchema,
   keepImagesSchema,
   aiEstimateSchema,
+  assistantAskSchema,
 };

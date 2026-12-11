@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 /**
- * The ReUse AI mark, drawn to match the WeReUse logo: the logo's blue and green recycling arrows in a ring,
+ * The WeReUse AI Assistant mark, drawn to match the WeReUse logo: the logo's blue and green recycling arrows in a ring,
  * with an AI "sparkle" in the middle (instead of the logo's people). Keeps its own colours in both themes.
  */
 export default function ReUseAiMark({ className = 'h-5 w-5', title }) {

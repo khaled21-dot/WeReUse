@@ -1,12 +1,15 @@
 const router = require('express').Router();
-const { protect, requireRole, requireVerified } = require('../middleware/auth');
+const { protect, requireRole, requireVerified, withMarketplaceId } = require('../middleware/auth');
 const { aiLimiter } = require('../middleware/rateLimiters');
-const { estimate, checkListing, modelStatus, retrain } = require('../controllers/aiController');
+const { estimate, checkListing, modelStatus, retrain, ask } = require('../controllers/aiController');
 
 router.use(protect);
 
 // Buyers checking an item's price: any logged-in user who can see the item
 router.get('/listings/:id/price-check', aiLimiter, checkListing);
+// The assistant chat (floating button): find items from a description, answer questions. Any logged-in user,
+// like browsing; answers show only what the browse page would show them.
+router.post('/assistant', aiLimiter, withMarketplaceId, ask);
 // Free-form estimate (e.g. a seller pricing a new item): verified students and admins
 router.post('/price-estimate', requireVerified, aiLimiter, estimate);
 

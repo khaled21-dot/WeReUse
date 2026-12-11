@@ -616,7 +616,7 @@ function AccountChip({ status }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.badge}`}>{s.label}</span>;
 }
 
-/** What ReUse AI found on the card: its confidence and a one-line summary */
+/** What WeReUse AI Assistant found on the card: its confidence and a one-line summary */
 function ReuseAiPanel({ student }) {
   const auto = student.autoVerification || {};
   if (!auto.summary) return null;
@@ -624,7 +624,7 @@ function ReuseAiPanel({ student }) {
     <section className="rounded-xl border border-violet-200 bg-violet-50/50 p-4" aria-labelledby="ai-title">
       <h3 id="ai-title" className="inline-flex flex-wrap items-center gap-2 font-bold text-violet-900">
         <ReUseAiMark className="h-5 w-5" />
-        ReUse AI ID check
+        WeReUse AI Assistant ID check
         {student.aiConfidence != null && <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-violet-800">{student.aiConfidence}% confident</span>}
       </h3>
       <p className="mt-1.5 break-words text-sm text-ink-soft">{auto.summary}</p>

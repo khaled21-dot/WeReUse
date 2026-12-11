@@ -6,14 +6,14 @@ import { parseApiError } from '../../api/client';
 import { formatTaka } from '../../utils/payments';
 import { AiLabel, Factors, RangeBar } from './PriceInsight';
 
-/** In the "post / edit an item" form: ask ReUse AI what the item is worth, and use its price. */
+/** In the "post / edit an item" form: ask WeReUse AI Assistant what the item is worth, and use its price. */
 export default function PriceHelper({ values, onUse }) {
   const [estimate, setEstimate] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const ask = async () => {
-    if (values.title.trim().length < 2) return setError('Write the title first, so ReUse AI knows what the item is.');
+    if (values.title.trim().length < 2) return setError('Write the title first, so WeReUse AI Assistant knows what the item is.');
     if (!values.condition) return setError('Choose the condition first (below).');
     setBusy(true);
     setError('');
@@ -39,7 +39,7 @@ export default function PriceHelper({ values, onUse }) {
     <div className="mt-2">
       <button type="button" onClick={ask} disabled={busy} className="btn border border-violet-300 bg-violet-50 !py-1.5 text-sm text-violet-800 hover:bg-violet-100">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ReUseAiMark className="h-4 w-4" />}
-        {estimate ? 'Ask again' : 'Ask ReUse AI for a fair price'}
+        {estimate ? 'Ask again' : 'Ask WeReUse AI Assistant for a fair price'}
       </button>
       {error && <p className="mt-1.5 text-[13px] font-medium text-coral-600">{error}</p>}
       {estimate && (

@@ -4,14 +4,19 @@ import { useAuth } from '../context/AuthContext';
 
 // Pages where a floating button would cover something (the message box at the bottom of a chat), or
 // that already are the item form.
-const HIDDEN_ON = [/^\/listings\/new\/?$/, /^\/listings\/[^/]+\/edit\/?$/, /^\/messages\/[^/]+/, /^\/support\/chat/, /^\/admin\/support/, /^\/admin\/messages/];
+export const HIDDEN_ON = [/^\/listings\/new\/?$/, /^\/listings\/[^/]+\/edit\/?$/, /^\/messages\/[^/]+/, /^\/support\/chat/, /^\/admin\/support/, /^\/admin\/messages/];
+
+/** Is the "+" shown for this user on this page? (The assistant button sits above it when it is.) */
+export const sellFabShown = (user, pathname) =>
+  Boolean(user && (user.role === 'admin' || user.verificationStatus === 'verified')) &&
+  !user.mustChangePassword &&
+  !HIDDEN_ON.some((re) => re.test(pathname));
 
 /** The round "+" in the bottom-right corner: post an item from any page (for people who may sell). */
 export default function SellFab() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const canSell = user && (user.role === 'admin' || user.verificationStatus === 'verified');
-  if (!canSell || user.mustChangePassword || HIDDEN_ON.some((re) => re.test(pathname))) return null;
+  if (!sellFabShown(user, pathname)) return null;
 
   return (
     <Link

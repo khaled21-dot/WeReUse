@@ -1,4 +1,4 @@
-# WeReUse - Authentication, Profiles, Listings, Messages, Ratings, Complaints, Demo Payments & ReUse AI
+# WeReUse - Authentication, Profiles, Listings, Messages, Ratings, Complaints, Demo Payments & WeReUse AI Assistant
 
 
 ![logo](client/public/logo.png)
@@ -9,7 +9,7 @@
 
 > The server runs on a free plan, so the first page load after a quiet period can take up to a minute while it wakes up.
 
-WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations), ReUse AI** (the project's own price assistant) and **admin team tools** (admin list, admin-to-admin messages, removing admins).
+WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations), WeReUse AI Assistant** (the project's own price assistant) and **admin team tools** (admin list, admin-to-admin messages, removing admins).
 
 ---
 
@@ -24,7 +24,7 @@ npm run dev:client                  # app on http://localhost:5173
 ```
 
 MongoDB must be running locally (see `MONGODB_URI`). Tests: `npm run test:server` (needs MongoDB) and `npm run test:client`.
-ReUse AI trains itself on the first server start (under a second); `npm --prefix server run ai:train` prints its accuracy.
+WeReUse AI Assistant trains itself on the first server start (under a second); `npm --prefix server run ai:train` prints its accuracy.
 
 ## 2. Authentication, profiles, notifications and categories
 
@@ -109,7 +109,7 @@ API: `GET /api/wallet`, `GET /api/orders/checkout`, `POST /api/orders`, `GET /ap
 
 Existing accounts created before this module start at a balance of 0 - an admin can top them up.
 
-## 8. ReUse AI - our own price assistant
+## 8. WeReUse AI Assistant - our own price assistant and chat assistant
 
 WeReUse has its own AI model for prices (`server/src/ai/`). It is written from scratch and uses **no outside AI service or API key**.
 
@@ -118,11 +118,12 @@ WeReUse has its own AI model for prices (`server/src/ai/`). It is written from s
 | **Training data** | `server/src/ai/devices.js` describes **phones and laptops model by model**: ~30 phone series (Redmi Note, Galaxy A/S, iPhone, Realme, Infinix, Tecno, Poco, Pixel…) with generations, Pro/Max/5G variants and RAM/storage ("8/256"), and ~35 laptop lines (MacBook Air/Pro M1-M4, IdeaPad, ThinkPad, Victus, Vivobook, TUF…) with CPU, GPU and memory. New prices come from Bangladeshi retailer and price-list sites (late 2026). `catalog.js` covers books, furniture, clothing, sports, stationery, home and music items. `generateDataset.js` turns them into 12,000 realistic second-hand sales (`src/ai/data/training-data.json`, regenerate with `npm run ai:dataset`). Usage never exceeds a model's time on the market, and 20% of items are filed under a different category, like real students do. **Real wallet sales on WeReUse are added automatically and count 3×** |
 | **Model** | **Ridge regression on log(price)** with title words, word x wear interactions (so "iphone" and "macbook" learn to keep their value), category group, condition and months of use. Solved with conjugate gradient over ~3,500 features in about a second. A light **TF-IDF nearest-neighbour** blend is tuned on held-out data. Titles are normalised ("8/256" → RAM 8 + 256GB, "Galaxy A 56" → A56) |
 | **Accuracy** | On 2,400 items it never saw: R² 0.977 (log price), average error ~22%, ~66% of prices inside the suggested fair range. 11 real-world price checks are part of the tests (e.g. like-new Redmi Note 15 5G after 5 months ≈ ৳20-30k, iPhone 15 used 18 months ≈ ৳36-58k). Unknown items or model numbers get *medium* / *low* confidence and a wider range. `npm run ai:train` prints the numbers |
-| **Buyers** | Every item for sale shows a **ReUse AI price check**: fair range, typical price, a verdict (*Great deal / Fair price / Above the usual price / Unusually cheap*), why (the effect of condition and use, the most similar items it learned from, and any words it does not know yet) and an **Offer ৳X** button that opens the chat with the offer filled in. The same card appears in the chat |
-| **Sellers** | "Ask ReUse AI for a fair price" in the post / edit form, with buttons to use the typical or upper price |
+| **Buyers** | Every item for sale shows a **WeReUse AI Assistant price check**: fair range, typical price, a verdict (*Great deal / Fair price / Above the usual price / Unusually cheap*), why (the effect of condition and use, the most similar items it learned from, and any words it does not know yet) and an **Offer ৳X** button that opens the chat with the offer filled in. The same card appears in the chat |
+| **Sellers** | "Ask WeReUse AI Assistant for a fair price" in the post / edit form, with buttons to use the typical or upper price |
+| **Assistant chat** | A round **WeReUse AI Assistant** button above the "+" (bottom right, for everyone who is logged in) opens a chat. Describe an item ("a used laptop under 30k for coding", "free books", "like new headphones between 1k and 3k") and it finds the best-matching available items: keywords with common synonyms (laptop = notebook, phone = mobile…), price limits, free / exchange, condition, category and "cheapest first". It shows up to 6 items and a "See all results" link to the browse page. It also answers questions about WeReUse (verification, selling, paying, pickup, chats and offers, reporting, password, safety…) with a link to the right page. It only shows what the browse page would show (`server/src/ai/chatAssistant.js`) |
 | **Admins** | `/admin/ai`: accuracy, what it was trained on, **Retrain now**, and a "try it" form. The model also retrains every 6 hours when new sales happened, and is saved to `storage/ai/price-model.json` |
 
-API: `GET /api/ai/listings/:id/price-check`, `POST /api/ai/price-estimate`, admin: `GET /api/ai/model`, `POST /api/ai/model/retrain`.
+API: `GET /api/ai/listings/:id/price-check`, `POST /api/ai/price-estimate`, `POST /api/ai/assistant`, admin: `GET /api/ai/model`, `POST /api/ai/model/retrain`.
 
 ## 9. Pickup map (Leaflet + OpenStreetMap, Bangladesh)
 
@@ -167,22 +168,22 @@ admin's bell. `GET /api/auth/me` returns `marketplaceId` for this.
 wrong guesses; one email per minute) → new password. The answer is the same for unknown addresses, so
 nobody can find out who is registered. A reset logs out every device. Works for students and admins.
 
-## 13. ReUse AI ID check (automatic verification)
+## 13. WeReUse AI Assistant ID check (automatic verification)
 
-After sign-up, ReUse AI checks the student's ID card without an admin, in the background (about 10 seconds
+After sign-up, WeReUse AI Assistant checks the student's ID card without an admin, in the background (about 10 seconds
 per card; the dashboard updates by itself):
 
 1. **Card text.** The ID card photo is cleaned up with `sharp` (EXIF rotation, greyscale, contrast,
    enlarged to 1800 px, sharpened, black-and-white version) and read several ways: normal, digits-only for
    the registration number, and turned 90°/270°/180°. All the text read counts together.
 2. **Barcode.** The card's barcode (zxing-wasm) encodes the student ID printed on the card (e.g.
-   `0242410005341032`). ReUse AI compares the two: if they agree, the card is consistent (one misread digit
+   `0242410005341032`). WeReUse AI Assistant compares the two: if they agree, the card is consistent (one misread digit
    is allowed). If the card prints a different ID than its barcode holds, which can mean an edited card,
    the student is never approved automatically and an admin compares the card. If the printed ID cannot
    be read, nothing is compared.
 3. **Decision with a confidence score** (`utils/autoVerify/reuseAiIdCheck.js`). The registration number and
    the name on the card are approved. A card that is clearly someone else's is rejected with the reason.
-   Anything unclear goes to an admin, who sees the card and ReUse AI's notes side by side.
+   Anything unclear goes to an admin, who sees the card and WeReUse AI Assistant's notes side by side.
 
 ## 14. Accounts
 

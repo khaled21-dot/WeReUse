@@ -25,7 +25,7 @@ const listing = {
 };
 
 const estimate = {
-  assistant: 'ReUse AI',
+  assistant: 'WeReUse AI Assistant',
   low: 800,
   typical: 1000,
   high: 1250,
@@ -48,7 +48,7 @@ beforeEach(() => {
   listingApi.get.mockImplementation(() => ok({ listing }));
 });
 
-describe('ReUse AI for buyers', () => {
+describe('WeReUse AI Assistant for buyers', () => {
   it('shows the fair range and a verdict, and turns the suggestion into a ready offer in the chat', async () => {
     const user = userEvent.setup();
     aiApi.checkListing.mockImplementation(() => ok({ estimate }));
@@ -72,7 +72,7 @@ describe('ReUse AI for buyers', () => {
     await readyChat('u1'); // secure chat unlocked on this device
 
     renderApp('/listings/l1');
-    const card = (await screen.findByRole('heading', { name: /ReUse AI price check/ })).closest('section');
+    const card = (await screen.findByRole('heading', { name: /WeReUse AI Assistant price check/ })).closest('section');
     expect(within(card).getByText('Above the usual price')).toBeInTheDocument();
     expect(within(card).getByText('৳800 - ৳1,250')).toBeInTheDocument();
     expect(aiApi.checkListing).toHaveBeenCalledWith('l1');
@@ -85,7 +85,7 @@ describe('ReUse AI for buyers', () => {
     await waitFor(() => expect(chatApi.start).toHaveBeenCalledWith('l1'));
     const form = await screen.findByRole('form', { name: 'Make an offer' });
     expect(within(form).getByLabelText(/Your offer/)).toHaveValue('1250');
-    expect(within(form).getByText(/ReUse AI suggested ৳1,250/)).toBeInTheDocument();
+    expect(within(form).getByText(/WeReUse AI Assistant suggested ৳1,250/)).toBeInTheDocument();
   });
 
   it('stays out of the way when the item is not for sale', async () => {
@@ -96,21 +96,21 @@ describe('ReUse AI for buyers', () => {
   });
 });
 
-describe('ReUse AI for sellers', () => {
+describe('WeReUse AI Assistant for sellers', () => {
   it('suggests a price while posting, and fills it in', async () => {
     const user = userEvent.setup();
     categoryApi.listActive.mockImplementation(() => ok({ categories: [{ id: 'c1', name: 'Electronics' }] }));
     aiApi.estimate.mockImplementation(() => ok({ estimate: { ...estimate, price: undefined, verdict: undefined } }));
 
     renderApp('/listings/new');
-    await user.click(await screen.findByRole('button', { name: 'Ask ReUse AI for a fair price' }));
+    await user.click(await screen.findByRole('button', { name: 'Ask WeReUse AI Assistant for a fair price' }));
     expect(screen.getByText(/Write the title first/)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Title'), 'Casio fx-991ES calculator');
     await user.selectOptions(screen.getByLabelText('Category'), 'c1');
     await user.click(screen.getByRole('radio', { name: 'Good' }));
     await user.type(screen.getByLabelText('Used for (number)'), '6');
-    await user.click(screen.getByRole('button', { name: 'Ask ReUse AI for a fair price' }));
+    await user.click(screen.getByRole('button', { name: 'Ask WeReUse AI Assistant for a fair price' }));
 
     await waitFor(() =>
       expect(aiApi.estimate).toHaveBeenCalledWith({ title: 'Casio fx-991ES calculator', category: 'c1', condition: 'good', usedValue: 6, usedUnit: 'months' })

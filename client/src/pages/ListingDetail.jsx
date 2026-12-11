@@ -254,7 +254,7 @@ export default function ListingDetail() {
   }
 
   const closed = listing.status === 'closed';
-  // ReUse AI's "Offer ৳X": open the chat with the offer form already filled in
+  // WeReUse AI Assistant's "Offer ৳X": open the chat with the offer form already filled in
   const canOffer = (user.role === 'admin' || user.verificationStatus === 'verified') && !listing.isMine;
   const offerThroughChat = async (amount) => {
     try {

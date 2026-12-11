@@ -121,19 +121,12 @@ describe('settings', () => {
     assert.ok(missing.reason.includes('241-35-032'));
   });
 
-  it('university keywords: checked, but only required when requireUniversity is on', () => {
-    assert.equal(decide(card(), student, { keywords: ['daffodil'] }).decision, 'approved');
+  it('the university name is not checked: a card without a readable university name is still approved', () => {
     const noName = card({ text: card().text.replace('DAFFODIL INTERNATIONAL UNIVERSITY', 'SOME OTHER SCHOOL') });
-
-    // default: OCR often cannot read the stylised logo, so a missing name alone does not block approval
-    const relaxed = decide(noName, student, { keywords: ['daffodil'] });
-    assert.equal(relaxed.decision, 'approved');
-    assert.equal(relaxed.checks.university, false);
-
-    // strict mode (AUTO_VERIFY_REQUIRE_UNIVERSITY=true): an admin has to look at it
-    const r = decide(noName, student, { keywords: ['daffodil'], requireUniversity: true });
-    assert.equal(r.decision, 'review');
-    assert.equal(r.code, 'university_missing');
+    const r = decide(noName, student);
+    assert.equal(r.decision, 'approved');
+    assert.equal('university' in r.checks, false);
+    assert.doesNotMatch(r.summary, /universit/i);
   });
 
   it('a stricter or looser name threshold', () => {
@@ -205,11 +198,3 @@ describe('the barcode', () => {
   });
 });
 
-describe('the university name in the card text', () => {
-  it('is found among OCR noise, and another university is not mistaken for it', () => {
-    const { matchUniversity } = require('../src/utils/autoVerify/decide');
-    assert.equal(matchUniversity('uN Daffodil University', ['daffodil']), true);
-    assert.equal(matchUniversity('| i 8 Daffodil University', ['daffodil']), true);
-    assert.equal(matchUniversity('North South University', ['daffodil']), false);
-  });
-});

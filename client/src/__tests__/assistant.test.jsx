@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+
+vi.mock('../api', () => import('../test/apiMock.js'));
+
+import { aiApi, authApi, fail, ok, resetApiMocks } from '../test/apiMock.js';
+import { makeUser, renderApp } from '../test/helpers.jsx';
+
+const ASK = 'Ask WeReUse AI Assistant';
+// the round "+" (the navbar has a "Sell an item" link too)
+const plusButton = () => screen.queryAllByRole('link', { name: 'Sell an item' }).find((el) => el.className.includes('fixed'));
+
+const laptop = {
+  id: 'l1',
+  title: 'Dell Inspiron laptop',
+  description: 'Good for coding.',
+  listingType: 'sell',
+  price: 28000,
+  condition: 'good',
+  images: ['a.jpg'],
+  status: 'available',
+};
+
+async function openAssistant(user) {
+  await user.click(await screen.findByRole('button', { name: ASK }));
+  return screen.getByRole('dialog', { name: 'WeReUse AI Assistant' });
+}
+
+describe('the floating WeReUse AI Assistant', () => {
+  beforeEach(() => resetApiMocks());
+
+  it('is not shown to visitors who are not logged in', async () => {
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: /create your account/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ASK })).not.toBeInTheDocument();
+  });
+
+  it('sits above the "+" for verified students, and is there for pending students too', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    const { unmount } = renderApp('/listings');
+    const ai = await screen.findByRole('button', { name: ASK });
+    expect(plusButton()).toBeTruthy();
+    expect(ai.className).toMatch(/bottom-\[5\.25rem\]/);
+    unmount();
+
+    resetApiMocks();
+    authApi.me.mockImplementation(() => ok({ user: makeUser() })); // pending: no "+"
+    renderApp('/dashboard');
+    const alone = await screen.findByRole('button', { name: ASK });
+    expect(plusButton()).toBeUndefined();
+    expect(alone.className).toMatch(/bottom-5/);
+  });
+
+  it('is hidden inside a chat, where it would cover the message box', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    renderApp('/support/chat');
+    await screen.findByRole('link', { name: 'WeReUse home' });
+    expect(screen.queryByRole('button', { name: ASK })).not.toBeInTheDocument();
+  });
+
+  it('finds items from a description and links to them and to all results', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    aiApi.ask.mockImplementation(() =>
+      ok({ kind: 'search', reply: 'I found 9 items for "laptop", up to ৳30,000. Here are the 6 best matches:', listings: [laptop], total: 9, browseLink: '/listings?search=laptop&maxPrice=30000', links: [], suggestions: [] })
+    );
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    expect(within(panel).getByText(/Hi Rahim Uddin!/)).toBeInTheDocument();
+
+    await user.type(within(panel).getByLabelText(/Ask WeReUse AI Assistant/), 'a laptop under 30k{Enter}');
+    expect(aiApi.ask).toHaveBeenCalledWith('a laptop under 30k');
+    expect(await within(panel).findByText(/I found 9 items/)).toBeInTheDocument();
+    expect(within(panel).getByText('a laptop under 30k')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: /Dell Inspiron laptop/ })).toHaveAttribute('href', '/listings/l1');
+    expect(within(panel).getByRole('link', { name: /See all 9 results/ })).toHaveAttribute('href', '/listings?search=laptop&maxPrice=30000');
+  });
+
+  it('answers a question with links, and a suggestion button asks it', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    aiApi.ask.mockImplementation(() =>
+      ok({ kind: 'help', reply: 'After you sign up, I read your university ID card myself.', links: [{ to: '/dashboard', label: 'Open my dashboard' }, { to: 'https://evil.example', label: 'Bad' }], suggestions: [] })
+    );
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    await user.click(within(panel).getByRole('button', { name: 'How do I get verified?' }));
+    expect(aiApi.ask).toHaveBeenCalledWith('How do I get verified?');
+    expect(await within(panel).findByText(/read your university ID card/)).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: /Open my dashboard/ })).toHaveAttribute('href', '/dashboard');
+    // only links inside WeReUse are shown
+    expect(within(panel).queryByRole('link', { name: /Bad/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the server message when asking fails, and Escape closes the panel', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    aiApi.ask.mockImplementation(() => fail(429, { message: 'WeReUse AI Assistant needs a short break. Please try again in a minute.' }));
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    await user.type(within(panel).getByLabelText(/Ask WeReUse AI Assistant/), 'laptop{Enter}');
+    expect(await within(panel).findByText(/needs a short break/)).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'WeReUse AI Assistant' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: ASK })).toHaveFocus();
+  });
+});

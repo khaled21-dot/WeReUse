@@ -63,7 +63,7 @@ export default function Dashboard() {
         <h1 className="break-words text-3xl font-bold sm:text-4xl">Hi, {user.name}</h1>
         <p className="mt-1 text-ink-soft">
           {status === 'verified' && 'Your student account is fully active.'}
-          {status === 'pending' && 'Your account is created. One step left: ReUse AI checks your ID card.'}
+          {status === 'pending' && 'Your account is created. One step left: WeReUse AI Assistant checks your ID card.'}
           {status === 'rejected' && 'Your ID card could not be approved yet. You can send a new photo below.'}
         </p>
       </header>
@@ -149,16 +149,16 @@ function IdPreview({ user }) {
 }
 
 function PendingPanel({ user, refreshing, onCheck }) {
-  // ReUse AI checks the card first; an admin only looks at it when ReUse AI is not sure.
+  // WeReUse AI Assistant checks the card first; an admin only looks at it when WeReUse AI Assistant is not sure.
   const auto = user.autoVerification || {};
   const checking = auto.state === 'queued' || auto.state === 'processing';
   const adminLooking = auto.decision === 'review' || auto.state === 'failed';
 
   const copy = checking
     ? {
-        title: 'ReUse AI is checking your ID',
-        text: 'ReUse AI reads the name and registration number on your card. This usually takes about a minute, and this page updates by itself.',
-        step: 'ReUse AI check',
+        title: 'WeReUse AI Assistant is checking your ID',
+        text: 'WeReUse AI Assistant reads the name and registration number on your card. This usually takes about a minute, and this page updates by itself.',
+        step: 'WeReUse AI Assistant check',
         note: 'Checking your ID card now',
       }
     : adminLooking

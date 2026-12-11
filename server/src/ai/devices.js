@@ -1,6 +1,6 @@
 'use strict';
 /**
- * ReUse AI - phones and laptops in detail (the items whose price depends most on the exact model).
+ * WeReUse AI Assistant - phones and laptops in detail (the items whose price depends most on the exact model).
  *
  * Prices are NEW prices in Bangladesh (taka), late 2026, taken from Bangladeshi retailer and price-list
  * sites (official prices where available). Example anchors:

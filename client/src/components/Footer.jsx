@@ -47,7 +47,7 @@ export default function Footer() {
     <footer className="mt-16 border-t border-line bg-surface">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-8 pb-24 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-2.5">
-          <LogoMark size={28} />
+          <LogoMark size={36} />
           <div>
             <Wordmark className="text-base" />
             <p className="text-[13px] text-ink-faint">The campus marketplace for students.</p>

@@ -51,7 +51,7 @@ export const orderApi = { checkout: vi.fn(), create: vi.fn(), list: vi.fn(), rat
 export const ratingApi = { forSeller: vi.fn() };
 export const pickupApi = { list: vi.fn(), add: vi.fn(), remove: vi.fn() };
 export const complaintApi = { create: vi.fn(), mine: vi.fn() };
-export const aiApi = { checkListing: vi.fn(), estimate: vi.fn(), model: vi.fn(), retrain: vi.fn() };
+export const aiApi = { checkListing: vi.fn(), estimate: vi.fn(), model: vi.fn(), retrain: vi.fn(), ask: vi.fn() };
 export const userApi = { profile: vi.fn(), rate: vi.fn(), removeRating: vi.fn(), report: vi.fn(), myReports: vi.fn() };
 export const e2eeApi = { myKeys: vi.fn(), createKey: vi.fn(), publicKeys: vi.fn(), userKey: vi.fn() };
 export const supportApi = { get: vi.fn(), unreadCount: vi.fn(), send: vi.fn(), markRead: vi.fn() };
@@ -71,7 +71,7 @@ export function resetApiMocks() {
   verificationApi.idCard.mockImplementation(() => Promise.resolve({ data: new Blob(['img']) }));
   adminApi.idCard.mockImplementation(() => Promise.resolve({ data: new Blob(['admin-img']) }));
   notificationApi.list.mockImplementation(() => ok({ notifications: [], unreadCount: 0 }));
-  aiApi.checkListing.mockImplementation(() => fail(400, { code: 'NOT_FOR_SALE', message: 'ReUse AI only checks prices of items for sale.' }));
+  aiApi.checkListing.mockImplementation(() => fail(400, { code: 'NOT_FOR_SALE', message: 'WeReUse AI Assistant only checks prices of items for sale.' }));
   ratingApi.forSeller.mockImplementation(() => ok({ summary: { average: 0, count: 0 }, ratings: [] }));
   // end-to-end encryption: no chat keys yet (the chat asks to unlock) - see readyChat() in helpers
   e2eeApi.myKeys.mockImplementation(() => ok({ keys: [] }));

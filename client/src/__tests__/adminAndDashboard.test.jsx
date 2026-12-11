@@ -21,7 +21,7 @@ describe('the dashboard', () => {
   it('a pending student only waits for the ID card check - no camera step', async () => {
     authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'pending', autoVerification: { state: 'processing' } }) }));
     renderApp('/dashboard');
-    expect(await screen.findByRole('heading', { name: 'ReUse AI is checking your ID' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'WeReUse AI Assistant is checking your ID' })).toBeInTheDocument();
     expect(screen.queryByText(/face/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /camera/i })).not.toBeInTheDocument();
   });
@@ -67,18 +67,18 @@ describe('admins manage students in the list', () => {
     expect(await screen.findByText("Sara Khan's account was deleted.")).toBeInTheDocument();
   });
 
-  it("shows ReUse AI's confidence and what it read on the card", async () => {
+  it("shows WeReUse AI Assistant's confidence and what it read on the card", async () => {
     const student = makeUser({
       id: 'u3',
       name: 'Tanvir Hasan',
       aiConfidence: 62,
-      autoVerification: { state: 'done', decision: 'review', summary: 'ReUse AI could not decide (62% confident) - card: registration number none, name 100%.' },
+      autoVerification: { state: 'done', decision: 'review', summary: 'WeReUse AI Assistant could not decide (62% confident) - card: registration number none, name 100%.' },
     });
     adminApi.list.mockImplementation(() => ok(page([student])));
     const user = userEvent.setup();
     renderApp('/admin');
     await user.click(await screen.findByRole('button', { name: 'Review Tanvir Hasan' }));
-    const panel = await screen.findByRole('region', { name: /ReUse AI ID check/ });
+    const panel = await screen.findByRole('region', { name: /WeReUse AI Assistant ID check/ });
     expect(within(panel).getByText('62% confident')).toBeInTheDocument();
     expect(within(panel).getByText(/registration number none, name 100%/)).toBeInTheDocument();
     expect(within(panel).queryByText(/[Ff]ace/)).not.toBeInTheDocument();

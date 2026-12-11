@@ -1,5 +1,5 @@
 /**
- * Unit tests for ReUse AI's price model (no database needed).
+ * Unit tests for WeReUse AI Assistant's price model (no database needed).
  * Run with:  npm test
  */
 const { describe, it, before } = require('node:test');

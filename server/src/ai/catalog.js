@@ -1,6 +1,6 @@
 'use strict';
 /**
- * ReUse AI - the knowledge the training data is generated from.
+ * WeReUse AI Assistant - the knowledge the training data is generated from.
  *
  * Each entry is a kind of item students sell, with typical NEW prices in Bangladesh (taka),
  * brands/models that make it cheaper or dearer, and how fast it loses value per year of use.

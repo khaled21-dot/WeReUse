@@ -8,6 +8,9 @@
  *
  * decision:
  *   "approved"  the registration number AND the name are on the card
+ *
+ * The university name is NOT checked: it is printed in a stylised logo font that OCR cannot read reliably.
+ * The registration number, the name and the barcode are what tie the card to the student.
  *   "rejected"  clear evidence that the card is not theirs / not readable as asked (reason is shown to the student)
  *   "review"    not sure -> an admin decides (or "rejected" when onUncertain is "reject")
  */
@@ -15,11 +18,6 @@
 const DEFAULTS = {
   minNameScore: 0.75, // share of the account name's words that must be found on the card to approve
   rejectBelowNameScore: 0.4, // below this the name clearly is not on the card
-  keywords: [], // words that identify the university on the card (e.g. ["daffodil"]); empty = not checked
-  // true: the keyword MUST be read for an automatic approval. false (default): it is only extra evidence,
-  // because university names are usually printed in a stylised logo font that OCR often cannot read.
-  // The registration number and the name are what really tie the card to the student.
-  requireUniversity: false,
   regPattern: null, // RegExp the registration number (letters+digits only) must match; null = not checked
   onUncertain: 'review', // "review" (send to an admin) or "reject" (ask the student to try again)
   minChars: 30, // fewer readable characters than this = the photo could not be read
@@ -85,19 +83,6 @@ function nameScore(text, name) {
   return found.length / wanted.length;
 }
 
-/** true / false, or null when no keywords are configured. */
-function matchUniversity(text, keywords) {
-  if (!keywords || keywords.length === 0) return null;
-  const glued = plain(text).replace(/[^a-z]/g, '');
-  const onCard = words(text);
-  return keywords.some((k) => {
-    const kw = plain(k).replace(/[^a-z]/g, '');
-    if (!kw) return false;
-    if (glued.includes(kw)) return true;
-    return kw.length >= 6 && onCard.some((c) => Math.abs(c.length - kw.length) <= 1 && levenshtein(c, kw) <= 1);
-  });
-}
-
 // What the student reads. No names or numbers read from the card are repeated back.
 const REASONS = {
   bad_format: (reg) => `The registration number ${reg} is not in the format used by the university. Please check it and submit again.`,
@@ -111,7 +96,6 @@ const REASONS = {
   reg_unsure: (reg) => `The registration number on your card does not clearly match ${reg}. Check the number you typed and upload a clearer photo.`,
   name_unsure: () =>
     'We could not clearly confirm that the name on the ID card matches your account name. Upload a clearer photo, and make sure your account name is the name printed on your card.',
-  university_missing: () => 'We could not recognise this as your university ID card. Please upload a photo of the card itself.',
   barcode_mismatch: () =>
     'The barcode on your ID card does not match the ID number printed on it. Please upload a clear, unedited photo of your own card.',
 };
@@ -163,8 +147,7 @@ const pct = (n) => (n === null ? 'unknown' : `${Math.round(n * 100)}%`);
 function summarize(checks, headline) {
   return `${headline} Readable: ${checks.readable ? 'yes' : 'no'}; registration number: ${checks.regNumber}; name match: ${pct(
     checks.nameScore
-  )}${checks.university === null ? '' : `; university name: ${checks.university ? 'found' : 'not found'}`}${
-    checks.barcode ? `; barcode: ${BARCODE_TEXT[checks.barcode]}` : ''
+  )}${checks.barcode ? `; barcode: ${BARCODE_TEXT[checks.barcode]}` : ''
   }.`;
 }
 
@@ -173,7 +156,7 @@ function checkFormat(regNumber, options = {}) {
   const cfg = { ...DEFAULTS, ...options };
   const regKey = compact(regNumber);
   if (cfg.regPattern && !cfg.regPattern.test(regKey)) {
-    const checks = { readable: null, regNumber: 'none', nameScore: null, university: null };
+    const checks = { readable: null, regNumber: 'none', nameScore: null };
     return {
       decision: 'rejected',
       code: 'bad_format',
@@ -217,7 +200,7 @@ function decide(reading, student, options = {}) {
   const barcodeIsTypedNumber = Boolean(regKey) && compact(reading && reading.barcode) === regKey;
   const readable = compact(text).length >= cfg.minChars && confidence >= cfg.minConfidence;
   if (!readable) {
-    return unsure('unreadable', { readable: false, barcode, regNumber: barcodeIsTypedNumber ? 'exact' : 'none', nameScore: null, university: null });
+    return unsure('unreadable', { readable: false, barcode, regNumber: barcodeIsTypedNumber ? 'exact' : 'none', nameScore: null });
   }
 
   const reg = barcodeIsTypedNumber ? 'exact' : matchRegNumber(text, regKey);
@@ -227,13 +210,11 @@ function decide(reading, student, options = {}) {
     barcode,
     regNumber: reg,
     nameScore: score === null ? null : Math.round(score * 100) / 100,
-    university: matchUniversity(text, cfg.keywords),
   };
   const nameKnown = score !== null;
 
-  const universityOk = checks.university !== false || !cfg.requireUniversity;
   if (barcode === 'mismatch' && nameKnown && score >= cfg.minNameScore) return unsure('barcode_mismatch', checks);
-  if (reg === 'exact' && nameKnown && score >= cfg.minNameScore && universityOk && barcode !== 'mismatch') {
+  if (reg === 'exact' && nameKnown && score >= cfg.minNameScore && barcode !== 'mismatch') {
     return finish('approved', 'ok', checks, 'Auto-check approved the ID card.');
   }
   if (nameKnown && score < cfg.rejectBelowNameScore) {
@@ -242,8 +223,7 @@ function decide(reading, student, options = {}) {
   }
   if (reg === 'none') return unsure('reg_not_found', checks);
   if (reg === 'near') return unsure('reg_unsure', checks);
-  if (!nameKnown || score < cfg.minNameScore) return unsure('name_unsure', checks);
-  return unsure('university_missing', checks);
+  return unsure('name_unsure', checks);
 }
 
-module.exports = { DEFAULTS, decide, checkFormat, matchRegNumber, matchBarcode, nameScore, matchUniversity, levenshtein, compact };
+module.exports = { DEFAULTS, decide, checkFormat, matchRegNumber, matchBarcode, nameScore, levenshtein, compact };

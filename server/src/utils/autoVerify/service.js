@@ -20,10 +20,8 @@ const { decide, checkFormat } = require('./decide');
 
 const decideOptions = () => ({
   minNameScore: env.AUTO_VERIFY_MIN_NAME_SCORE,
-  keywords: env.UNIVERSITY_KEYWORDS,
   regPattern: env.UNIVERSITY_REG_PATTERN,
   onUncertain: env.AUTO_VERIFY_ON_UNCERTAIN,
-  requireUniversity: env.AUTO_VERIFY_REQUIRE_UNIVERSITY,
 });
 
 /**
@@ -91,7 +89,6 @@ async function applyOutcome(user, outcome, counted) {
     'autoVerification.checks.readable': outcome.checks.readable ?? null,
     'autoVerification.checks.regNumber': outcome.checks.regNumber ?? null,
     'autoVerification.checks.nameScore': outcome.checks.nameScore ?? null,
-    'autoVerification.checks.university': outcome.checks.university ?? null,
     'autoVerification.checks.barcode': outcome.checks.barcode ?? null,
   };
   if (outcome.confidence != null) set.aiConfidence = outcome.confidence;
@@ -124,7 +121,7 @@ async function applyOutcome(user, outcome, counted) {
           type: 'verification_status',
           relatedId: user._id,
           message: approved
-            ? 'Your student verification was approved automatically by ReUse AI. You now have full access to WeReUse.'
+            ? 'Your student verification was approved automatically by WeReUse AI Assistant. You now have full access to WeReUse.'
             : `Your student verification could not be approved: ${outcome.reason}`.slice(0, 300),
         }),
       ]);

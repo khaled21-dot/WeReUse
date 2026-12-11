@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Generates ReUse AI's training ("test") data: realistic second-hand sales of the items in catalog.js.
+ * Generates WeReUse AI Assistant's training ("test") data: realistic second-hand sales of the items in catalog.js.
  * Deterministic: the same seed always gives the same rows, so training results are repeatable.
  *
  * Row: { title, category, condition, usedMonths, price }

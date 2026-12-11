@@ -58,12 +58,11 @@ const userSchema = new Schema(
         readable: { type: Boolean, default: null },
         regNumber: { type: String, default: null }, // exact | near | none
         nameScore: { type: Number, default: null }, // 0..1
-        university: { type: Boolean, default: null },
         barcode: { type: String, default: null }, // match | other_id | mismatch | none
       },
     },
 
-    // ReUse AI's overall confidence that the ID card belongs to this student (0-100)
+    // WeReUse AI Assistant's overall confidence that the ID card belongs to this student (0-100)
     aiConfidence: { type: Number, default: null },
 
     // ---- Account ----

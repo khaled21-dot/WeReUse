@@ -4,7 +4,7 @@ import ReUseAiMark from './ReUseAiMark';
 import { aiApi } from '../../api';
 import { formatTaka } from '../../utils/payments';
 
-export const AI_NAME = 'ReUse AI';
+export const AI_NAME = 'WeReUse AI Assistant';
 
 const VERDICTS = {
   great_deal: { label: 'Great deal', badge: 'bg-green-100 text-green-800' },
@@ -14,13 +14,16 @@ const VERDICTS = {
 };
 const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Rough guess' };
 
-/** The "ReUse AI" label: its mark (matching the WeReUse logo) and the name in the logo's colours */
+/** The "WeReUse AI Assistant" label: its mark (matching the WeReUse logo) and the name in the logo's colours */
 export function AiLabel({ className = '' }) {
   return (
     <span className={`inline-flex items-center gap-1.5 font-semibold ${className}`}>
       <ReUseAiMark className="h-[1.45em] w-[1.45em]" />
       <span aria-label={AI_NAME}>
-        <span className="text-green-600" aria-hidden="true">ReUse</span> <span className="text-blue-600" aria-hidden="true">AI</span>
+        <span aria-hidden="true">
+          <span className="text-blue-600">We</span>
+          <span className="text-green-600">ReUse</span> <span className="text-blue-600">AI Assistant</span>
+        </span>
       </span>
     </span>
   );
@@ -116,7 +119,7 @@ export function Factors({ estimate }) {
 }
 
 /**
- * ReUse AI's price check for an item for sale. Shows nothing if the item is not for sale or the check fails.
+ * WeReUse AI Assistant's price check for an item for sale. Shows nothing if the item is not for sale or the check fails.
  * onSuggestOffer(amount) - optional: shows an "Offer ৳X" button (for buyers).
  */
 export default function PriceInsight({ listingId, mine = false, onSuggestOffer, compact = false }) {

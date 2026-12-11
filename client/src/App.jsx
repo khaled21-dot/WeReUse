@@ -3,6 +3,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import SessionWarning from './components/SessionWarning';
 import SellFab from './components/SellFab';
+import AssistantFab from './components/ai/AssistantFab';
 import { GuestRoute, ProtectedRoute } from './components/RouteGuards';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -53,6 +54,7 @@ function Layout() {
         <Footer />
       </div>
       <SellFab />
+      <AssistantFab />
       <SessionWarning />
     </>
   );

@@ -174,7 +174,7 @@ export default function Register() {
             // set up end-to-end encrypted chat with the password from the form (if this page still has it)
             if (values.password) unlock(values.password, created.marketplaceId || created.id).catch(() => {});
             savePending(null);
-            toast.success('Email verified. ReUse AI is checking your ID card now.');
+            toast.success('Email verified. WeReUse AI Assistant is checking your ID card now.');
           }}
           onResend={() => resendCode(pending.email)}
           onBack={startOver}

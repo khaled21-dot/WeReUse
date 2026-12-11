@@ -104,8 +104,8 @@ exports.complaintLimiter = make(24 * 60 * 60 * 1000, 10, 'You have sent many com
 exports.reportLimiter = make(24 * 60 * 60 * 1000, 20, 'You have sent many reports today. Please wait for the admins to review them.', { keyGenerator: perStudent });
 exports.ratingLimiter = make(60 * 60 * 1000, 60, 'You are rating too quickly. Please try again in a little while.', { keyGenerator: perStudent });
 
-// ReUse AI price checks (cheap, but no need for thousands a minute)
-exports.aiLimiter = make(60 * 1000, 60, 'ReUse AI needs a short break. Please try again in a minute.', { keyGenerator: perStudent });
+// WeReUse AI Assistant price checks (cheap, but no need for thousands a minute)
+exports.aiLimiter = make(60 * 1000, 60, 'WeReUse AI Assistant needs a short break. Please try again in a minute.', { keyGenerator: perStudent });
 
 // Map place search: it uses a shared free service (OpenStreetMap Nominatim), so keep it modest
 exports.geocodeLimiter = make(60 * 1000, 30, 'Too many map searches. Please wait a minute and try again.');

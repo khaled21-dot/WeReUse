@@ -148,12 +148,13 @@ export const userApi = {
   myReports: () => api.get('/users/reports/mine'),
 };
 
-// ---- ReUse AI (the project's own price assistant) ----
+// ---- WeReUse AI Assistant (the project's own price assistant) ----
 export const aiApi = {
   checkListing: (listingId) => api.get(`/ai/listings/${listingId}/price-check`), // fair range + verdict for an item for sale
   estimate: (body) => api.post('/ai/price-estimate', body), // { title, category?, condition, usedValue?, usedUnit?, price? }
   model: () => api.get('/ai/model'), //                   admin: accuracy and training facts
   retrain: () => api.post('/ai/model/retrain'), //        admin
+  ask: (message) => api.post('/ai/assistant', { message }), // the assistant chat: { reply, kind, listings?, browseLink?, links, suggestions }
 };
 
 // ---- end-to-end encrypted chat: key directory (the server never sees private keys or message text) ----

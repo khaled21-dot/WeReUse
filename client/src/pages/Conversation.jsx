@@ -54,7 +54,7 @@ export default function Conversation() {
   const [marking, setMarking] = useState(false);
   const [paying, setPaying] = useState(false);
   const [sharingLocation, setSharingLocation] = useState(false);
-  // ReUse AI's suggested offer (from the item page, or the AI card below)
+  // WeReUse AI Assistant's suggested offer (from the item page, or the AI card below)
   const location = useLocation();
   const [offerAmount, setOfferAmount] = useState(location.state?.offerAmount || null);
   const [offerFromAi, setOfferFromAi] = useState(Boolean(location.state?.offerAmount));
@@ -620,7 +620,7 @@ export default function Conversation() {
               key={offerAmount || 'blank'}
               listingType={listing.listingType}
               initialAmount={offerAmount}
-              aiHint={offerFromAi && offerAmount ? `ReUse AI suggested ${formatTaka(offerAmount)} based on similar items. You can change it.` : ''}
+              aiHint={offerFromAi && offerAmount ? `WeReUse AI Assistant suggested ${formatTaka(offerAmount)} based on similar items. You can change it.` : ''}
               onSubmit={sendOffer}
               onCancel={() => {
                 setOfferOpen(false);

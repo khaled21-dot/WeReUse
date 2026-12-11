@@ -81,7 +81,7 @@ export default function SupportThreadView({ viewer, student, messages, hasMore, 
               {newDay && <p className="my-2 text-center text-xs font-semibold text-ink-faint">{dayLabel(m.createdAt)}</p>}
               <div className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''} ${first && i > 0 ? 'pt-1.5' : ''}`}>
                 {fromSupport ? (
-                  <Avatar name={SUPPORT_NAME} src={LOGO} size="sm" className="border border-line bg-white p-0.5" />
+                  <Avatar name={SUPPORT_NAME} src={LOGO} size="sm" />
                 ) : (
                   <AvatarLink
                     to={viewer === 'admin' && student.id ? `/users/${student.id}` : '/profile'}

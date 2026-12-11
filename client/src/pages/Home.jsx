@@ -7,7 +7,7 @@ import { homeFor } from '../utils/format';
 const FEATURES = [
   { icon: ShieldCheck, tone: 'bg-blue-50 text-blue-700', title: 'Students only', text: 'Every member has shown a real university ID. Nobody posts or chats before that.' },
   { icon: MessageCircleMore, tone: 'bg-green-50 text-green-700', title: 'Private, encrypted chat', text: 'Messages are end-to-end encrypted: only you and the other student can read them.' },
-  { icon: ReUseAiMark, tone: 'bg-blue-50 text-blue-700', title: 'Fair prices', text: 'ReUse AI compares an item with similar ones and suggests a fair price range.' },
+  { icon: ReUseAiMark, tone: 'bg-blue-50 text-blue-700', title: 'Fair prices', text: 'WeReUse AI Assistant compares an item with similar ones and suggests a fair price range.' },
   { icon: MapPin, tone: 'bg-green-50 text-green-700', title: 'Pickup map', text: 'Choose where to meet on a map of Bangladesh, down to the exact gate.' },
   { icon: Wallet, tone: 'bg-blue-50 text-blue-700', title: 'Demo wallet', text: 'Try paying in a chat or with Buy now, using demo money with no real value.' },
   { icon: UserCheck, tone: 'bg-green-50 text-green-700', title: 'Safe accounts', text: 'Student ID check at sign-up, login locks after wrong passwords, and admins who act on reports.' },
@@ -53,9 +53,8 @@ export default function Home() {
 
           <div className="relative mx-auto w-full max-w-xs sm:max-w-sm" aria-hidden="true">
             <div className="absolute inset-6 rounded-full bg-brand opacity-20 blur-3xl" />
-            <div className="relative aspect-square rounded-full border border-white bg-white p-9 shadow-pop">
-              <img src="/logo.png" alt="" className="h-full w-full object-contain" />
-            </div>
+            {/* the transparent logo fills the whole circle, no white disc behind it */}
+            <img src="/logo.png" alt="" className="relative aspect-square h-full w-full object-contain drop-shadow-xl" />
           </div>
         </div>
       </section>

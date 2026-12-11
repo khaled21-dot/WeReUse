@@ -522,13 +522,13 @@ describe('editing an item', () => {
   });
 });
 
-describe('ReUse AI price checks', () => {
+describe('WeReUse AI Assistant price checks', () => {
   it('a buyer sees a fair range and a verdict for an item for sale', async () => {
     const cheap = await postItem(seller.agent, { title: 'Dell laptop core i5', price: '1000', condition: 'good', usedValue: '1', usedUnit: 'years' });
     let res = await buyer.agent.get(`/api/ai/listings/${cheap}/price-check`);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const e = res.body.data.estimate;
-    assert.equal(e.assistant, 'ReUse AI');
+    assert.equal(e.assistant, 'WeReUse AI Assistant');
     assert.ok(e.low < e.typical && e.typical < e.high);
     assert.equal(e.verdict, 'suspicious'); // ৳1000 for a laptop is far too cheap
 

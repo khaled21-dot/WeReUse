@@ -21,11 +21,6 @@ const decimal = (name, fallback, min, max) => {
   const n = parseFloat(process.env[name]);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
-const list = (name) =>
-  String(process.env[name] || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
 // Optional: a regular expression the registration number (letters and digits only, e.g. 24135032) must match
 const regPattern = (() => {
   const raw = String(process.env.UNIVERSITY_REG_PATTERN || '').trim();
@@ -100,10 +95,6 @@ module.exports = Object.freeze({
   // After this many automatic checks of the same student, an admin decides (stops people trying again and again)
   AUTO_VERIFY_MAX_ATTEMPTS: Math.max(1, int('AUTO_VERIFY_MAX_ATTEMPTS', 3)),
   AUTO_VERIFY_OCR_TIMEOUT_SECONDS: Math.max(10, int('AUTO_VERIFY_OCR_TIMEOUT_SECONDS', 90)),
-  UNIVERSITY_KEYWORDS: list('UNIVERSITY_KEYWORDS'), // words that identify the university on the card, e.g. daffodil
-  // true = the keyword must be read for an automatic approval (strict). Default false: OCR often cannot read
-  // the stylised logo, which used to send every correct card to an admin.
-  AUTO_VERIFY_REQUIRE_UNIVERSITY: bool('AUTO_VERIFY_REQUIRE_UNIVERSITY', false),
   UNIVERSITY_REG_PATTERN: regPattern,
   // Where uploaded images are kept: "disk" (server/storage) or "mongo" (inside the database, for hosts whose
   // disk is wiped on restart, such as Render's free plan)

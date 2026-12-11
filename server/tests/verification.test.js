@@ -1,5 +1,5 @@
 /**
- * ReUse AI's ID check decisions and the barcode, re-registering after a rejection, admins deleting /
+ * WeReUse AI Assistant's ID check decisions and the barcode, re-registering after a rejection, admins deleting /
  * blocking students, and images found whichever storage they were saved in.
  * Run with:  npm test      (MongoDB must be running; uses its own "wereuse_verification_test" database)
  */
@@ -44,7 +44,7 @@ setBarcodeReader(async () => (barcode ? { text: barcode, format: 'Code128' } : n
 let admin;
 let counter = 0;
 
-/** Signs a student up; `card(name, reg)` is what ReUse AI will read on their ID card */
+/** Signs a student up; `card(name, reg)` is what WeReUse AI Assistant will read on their ID card */
 async function signUp(name = 'Nusrat Jahan Mim', regOverride, card = cardFor) {
   counter += 1;
   const agent = request.agent(app);
@@ -89,14 +89,14 @@ after(async () => {
   fs.rmSync(process.env.STORAGE_DIR, { recursive: true, force: true });
 });
 
-describe('ReUse AI ID check (card only)', () => {
+describe('WeReUse AI Assistant ID check (card only)', () => {
   it('approves a matching card straight away - no camera step, no admin needed', async () => {
     const s = await signUp();
     await whenIdle();
     const user = await me(s);
     assert.equal(user.verificationStatus, 'verified');
     assert.equal(user.autoVerification.decision, 'approved');
-    assert.match(user.autoVerification.summary, /ReUse AI approved the ID \(\d+% confident\) - card: registration number exact/);
+    assert.match(user.autoVerification.summary, /WeReUse AI Assistant approved the ID \(\d+% confident\) - card: registration number exact/);
     assert.doesNotMatch(user.autoVerification.summary, /face/);
     assert.ok(user.aiConfidence >= 90);
     assert.equal(user.faceVerification, undefined, 'no face check data is sent to the student');
@@ -122,7 +122,7 @@ describe('ReUse AI ID check (card only)', () => {
   });
 
   it('decides from the card text (pure rules)', () => {
-    const text = (regNumber, nameScore, decision = 'review', code = 'reg_not_found') => ({ decision, code, reason: decision === 'rejected' ? 'Not your card.' : '', checks: { readable: true, regNumber, nameScore, university: true } });
+    const text = (regNumber, nameScore, decision = 'review', code = 'reg_not_found') => ({ decision, code, reason: decision === 'rejected' ? 'Not your card.' : '', checks: { readable: true, regNumber, nameScore } });
     const approved = combine({ text: text('exact', 1, 'approved', 'ok') });
     assert.equal(approved.decision, 'approved');
     assert.equal(approved.code, 'ok');
@@ -132,13 +132,15 @@ describe('ReUse AI ID check (card only)', () => {
     assert.equal(rejected.decision, 'rejected');
     assert.equal(rejected.reason, 'Not your card.');
     // a barcode that disagrees with the printed ID lowers the confidence
-    const odd = combine({ text: { ...text('exact', 1, 'review', 'barcode_mismatch'), checks: { regNumber: 'exact', nameScore: 1, university: true, barcode: 'mismatch' } } });
+    const odd = combine({ text: { ...text('exact', 1, 'review', 'barcode_mismatch'), checks: { regNumber: 'exact', nameScore: 1, barcode: 'mismatch' } } });
     assert.equal(odd.decision, 'review');
     assert.ok(odd.confidence < approved.confidence);
+    // the summary for admins never mentions the university name (it is not checked)
+    assert.doesNotMatch(approved.summary, /universit/i);
   });
 });
 
-describe('the barcode in the ReUse AI check', () => {
+describe('the barcode in the WeReUse AI Assistant check', () => {
   it('a barcode that matches the ID printed on the card supports the approval; the admin summary says so', async () => {
     barcode = '241-35-901';
     const s = await signUp('Barcode Match Student', '241-35-901');
@@ -164,7 +166,7 @@ describe('the barcode in the ReUse AI check', () => {
 
 describe('a rejected sign-up does not block the email or registration number', () => {
   it('registering again replaces the rejected account', async () => {
-    // the card belongs to somebody else: ReUse AI rejects it
+    // the card belongs to somebody else: WeReUse AI Assistant rejects it
     const s = await signUp('Tanvir Hasan', '241-35-777', () => cardFor('Somebody Else Entirely', '999-99-999'));
     await whenIdle();
     assert.equal((await me(s)).verificationStatus, 'rejected');

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * ReUse AI - WeReUse's own assistant. This file runs the price model inside the server:
+ * WeReUse AI Assistant - WeReUse's own assistant. This file runs the price model inside the server:
  *
  *   - training data = the generated dataset (src/ai/data/training-data.json) + REAL sales made with
  *     the demo wallet on WeReUse (they count 3x, so the assistant learns this campus's prices)
@@ -14,7 +14,7 @@ const { STORAGE_DIR } = require('../config/env');
 const { generateDataset, roundPrice } = require('./generateDataset');
 const priceModel = require('./priceModel');
 
-const ASSISTANT_NAME = 'ReUse AI';
+const ASSISTANT_NAME = 'WeReUse AI Assistant';
 const DATA_FILE = path.join(__dirname, 'data', 'training-data.json');
 const MODEL_DIR = path.join(STORAGE_DIR, 'ai');
 const MODEL_FILE = path.join(MODEL_DIR, 'price-model.json');
@@ -63,7 +63,7 @@ function save(trained) {
     fs.mkdirSync(MODEL_DIR, { recursive: true });
     fs.writeFileSync(MODEL_FILE, JSON.stringify(priceModel.toJSON(trained)));
   } catch (err) {
-    console.error('ReUse AI: could not save the model:', err.message);
+    console.error('WeReUse AI Assistant: could not save the model:', err.message);
   }
 }
 
@@ -88,7 +88,7 @@ async function train(reason = 'manual', { includeRealSales = true } = {}) {
       try {
         real = await realSaleRows();
       } catch (err) {
-        console.error('ReUse AI: could not read real sales, training on generated data only:', err.message);
+        console.error('WeReUse AI Assistant: could not read real sales, training on generated data only:', err.message);
       }
     }
     const trained = priceModel.trainModel([...synthetic, ...real]);
@@ -120,10 +120,10 @@ async function retrainIfNewSales() {
     const newer = await Order.exists({ createdAt: { $gt: new Date(current.trainedAt) } });
     if (newer) {
       await train('new sales');
-      console.log('ReUse AI: retrained with the latest sales.');
+      console.log('WeReUse AI Assistant: retrained with the latest sales.');
     }
   } catch (err) {
-    console.error('ReUse AI: retraining failed:', err.message);
+    console.error('WeReUse AI Assistant: retraining failed:', err.message);
   }
 }
 
