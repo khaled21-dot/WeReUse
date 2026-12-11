@@ -94,6 +94,40 @@ describe('the floating WeReUse AI Assistant', () => {
     expect(within(panel).queryByRole('link', { name: /Bad/ })).not.toBeInTheDocument();
   });
 
+  it('can be made bigger and smaller, and remembers the choice', async () => {
+    localStorage.removeItem('wereuse:assistantExpanded');
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/listings');
+    const panel = await openAssistant(user);
+    expect(panel).toHaveAttribute('data-size', 'normal');
+    await user.click(within(panel).getByRole('button', { name: 'Make the chat bigger' }));
+    expect(panel).toHaveAttribute('data-size', 'expanded');
+    expect(localStorage.getItem('wereuse:assistantExpanded')).toBe('1');
+    unmount();
+
+    renderApp('/listings'); // next visit: still big
+    const again = await openAssistant(user);
+    expect(again).toHaveAttribute('data-size', 'expanded');
+    await user.click(within(again).getByRole('button', { name: 'Make the chat smaller' }));
+    expect(again).toHaveAttribute('data-size', 'normal');
+    localStorage.removeItem('wereuse:assistantExpanded');
+  });
+
+  it('Shift+Enter starts a new line, Enter sends', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    aiApi.ask.mockImplementation(() => ok({ kind: 'unknown', reply: 'Sorry, I did not understand that.', links: [], suggestions: [] }));
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    const box = within(panel).getByLabelText(/Ask WeReUse AI Assistant/);
+    await user.type(box, 'a laptop{Shift>}{Enter}{/Shift}for coding');
+    expect(aiApi.ask).not.toHaveBeenCalled();
+    expect(box).toHaveValue('a laptop\nfor coding');
+    await user.keyboard('{Enter}');
+    expect(aiApi.ask).toHaveBeenCalledWith('a laptop\nfor coding');
+  });
+
   it('shows the server message when asking fails, and Escape closes the panel', async () => {
     authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
     aiApi.ask.mockImplementation(() => fail(429, { message: 'WeReUse AI Assistant needs a short break. Please try again in a minute.' }));

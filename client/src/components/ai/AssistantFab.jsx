@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, ImageOff, SendHorizontal, X } from 'lucide-react';
+import { ArrowRight, ImageOff, Maximize2, Minimize2, SendHorizontal, X } from 'lucide-react';
 import { aiApi } from '../../api';
 import { parseApiError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +11,16 @@ import { AI_NAME } from './PriceInsight';
 
 const STARTERS = ['Find a used laptop under 30k', 'Free books', 'How do I get verified?', 'How does payment work?'];
 const MAX_LENGTH = 300;
+const EXPANDED_KEY = 'wereuse:assistantExpanded'; // the student's size choice, kept between visits
+const MAX_INPUT_HEIGHT = 140; // px: the message box grows with the text up to about 6 lines
+
+const savedExpanded = () => {
+  try {
+    return localStorage.getItem(EXPANDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 
 /** One item in an answer: photo, title, price and condition - opens the item page. */
 function ResultItem({ listing, onOpen }) {
@@ -37,14 +47,14 @@ function ResultItem({ listing, onOpen }) {
 }
 
 /** A message from the assistant: text, then items and/or links. */
-function AssistantMessage({ m, onLink, onSuggestion, busy }) {
+function AssistantMessage({ m, onLink, onSuggestion, busy, wide = false }) {
   return (
     <div className="flex items-start gap-2">
       <ReUseAiMark className="mt-1 h-6 w-6" />
       <div className="min-w-0 flex-1 space-y-2">
         <p className={`whitespace-pre-line rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm ${m.error ? 'bg-coral-50 text-coral-800' : 'bg-paper text-ink'}`}>{m.text}</p>
         {m.listings?.length > 0 && (
-          <ul className="space-y-1.5" aria-label="Matching items">
+          <ul className={`grid gap-1.5 ${wide ? 'sm:grid-cols-2' : ''}`} aria-label="Matching items">
             {m.listings.map((l) => (
               <ResultItem key={l.id} listing={l} onOpen={onLink} />
             ))}
@@ -101,6 +111,7 @@ export default function AssistantFab() {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(savedExpanded);
   const panelId = useId();
   const titleId = useId();
   const inputRef = useRef(null);
@@ -118,6 +129,14 @@ export default function AssistantFab() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  // the message box grows with what is typed (and shrinks again after sending)
+  useEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, MAX_INPUT_HEIGHT)}px`;
+  }, [draft, open]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -166,6 +185,25 @@ export default function AssistantFab() {
 
   const fullName = (user.name || '').trim().replace(/\s+/g, ' '); // greet by the full name
 
+  const toggleSize = () => {
+    setExpanded((v) => {
+      try {
+        localStorage.setItem(EXPANDED_KEY, v ? '0' : '1');
+      } catch {
+        /* private mode: just for this visit */
+      }
+      return !v;
+    });
+    inputRef.current?.focus();
+  };
+
+  // normal: a chat-sized box. Expanded: most of the screen (on a phone, the whole width and height).
+  const room = raised ? '11rem' : '7.5rem'; // space for the round buttons below the panel
+  // expanded: from just below the navbar (4rem + its 3px line) down to the round buttons
+  const size = expanded
+    ? { cls: 'w-[calc(100vw-1.5rem)] sm:w-[min(52rem,calc(100vw-3rem))]', style: { height: `calc(100vh - ${room} - 4.75rem)` } }
+    : { cls: 'w-[calc(100vw-1.5rem)] sm:w-[26rem]', style: { maxHeight: `min(40rem, calc(100vh - ${room}))` } };
+
   return (
     <>
       {open && (
@@ -173,10 +211,11 @@ export default function AssistantFab() {
           id={panelId}
           role="dialog"
           aria-labelledby={titleId}
-          className={`fixed right-3 z-[61] flex w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-pop sm:right-6 sm:w-96 ${
+          data-size={expanded ? 'expanded' : 'normal'}
+          className={`fixed right-3 z-[61] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-pop transition-[width,height] duration-200 sm:right-6 ${size.cls} ${
             raised ? 'bottom-[9.25rem] sm:bottom-[10rem]' : 'bottom-[5.5rem] sm:bottom-24'
           }`}
-          style={{ maxHeight: raised ? 'min(36rem, calc(100vh - 11rem))' : 'min(36rem, calc(100vh - 7.5rem))' }}
+          style={size.style}
         >
           <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
             <ReUseAiMark className="h-7 w-7" />
@@ -186,6 +225,16 @@ export default function AssistantFab() {
               </h2>
               <p className="text-xs text-ink-soft">Finds items and answers questions</p>
             </div>
+            <button
+              type="button"
+              onClick={toggleSize}
+              aria-label={expanded ? 'Make the chat smaller' : 'Make the chat bigger'}
+              title={expanded ? 'Smaller' : 'Bigger'}
+              aria-pressed={expanded}
+              className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/5 hover:text-ink"
+            >
+              {expanded ? <Minimize2 className="h-[18px] w-[18px]" aria-hidden="true" /> : <Maximize2 className="h-[18px] w-[18px]" aria-hidden="true" />}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -215,7 +264,7 @@ export default function AssistantFab() {
                   <p className="max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-blue-600 px-3.5 py-2.5 text-sm text-white">{m.text}</p>
                 </div>
               ) : (
-                <AssistantMessage key={m.id} m={m} onLink={onLink} onSuggestion={send} busy={busy} />
+                <AssistantMessage key={m.id} m={m} onLink={onLink} onSuggestion={send} busy={busy} wide={expanded} />
               )
             )}
             {busy && (
@@ -231,20 +280,28 @@ export default function AssistantFab() {
               e.preventDefault();
               send(draft);
             }}
-            className="flex items-center gap-2 border-t border-line p-3"
+            className="flex items-end gap-2 border-t border-line p-3"
           >
             <label htmlFor={`${panelId}-input`} className="sr-only">
               Ask {AI_NAME}
             </label>
-            <input
+            {/* Enter sends; Shift+Enter starts a new line. The box grows with the text. */}
+            <textarea
               id={`${panelId}-input`}
               ref={inputRef}
+              rows={1}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send(draft);
+                }
+              }}
               maxLength={MAX_LENGTH}
               placeholder="Describe an item or ask a question…"
               autoComplete="off"
-              className="input py-2 text-sm"
+              className="input max-h-[140px] resize-none overflow-y-auto py-2 text-sm leading-5"
             />
             <button type="submit" disabled={busy || !draft.trim()} aria-label="Send" className="btn btn-primary shrink-0 px-3 py-2">
               <SendHorizontal className="h-4 w-4" aria-hidden="true" />
