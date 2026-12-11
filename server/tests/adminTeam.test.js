@@ -134,6 +134,29 @@ describe('Admin messages (admin-to-admin chat)', () => {
     assert.equal(profile.body.data.profile.isAdmin, true);
   });
 
+  it("an admin's new photo shows on their marketplace profile at once, with the Admin badge", async () => {
+    const profileId = String((await User.findOne({ staffOf: first._id }))._id);
+    const up = await firstAgent.post('/api/profile/avatar').attach('avatar', createPlaceholderIdCard(), { filename: 'me.png', contentType: 'image/png' });
+    assert.equal(up.status, 200, JSON.stringify(up.body));
+    const filename = up.body.data.user.avatar;
+    assert.ok(filename);
+    assert.equal((await User.findById(profileId)).avatar, filename, 'the marketplace copy is updated straight away');
+    const profile = (await secondAgent.get(`/api/users/${profileId}`)).body.data.profile;
+    assert.equal(profile.avatar, filename);
+    assert.equal(profile.adminBadge.label, 'Admin');
+    assert.equal(profile.studentId, null);
+    assert.equal((await secondAgent.get(`/api/profile/avatars/${filename}`)).status, 200); // the photo itself loads
+
+    // even an out-of-date copy (from before this fix) is corrected when the profile is opened
+    await User.updateOne({ _id: profileId }, { $set: { avatar: null } });
+    assert.equal((await secondAgent.get(`/api/users/${profileId}`)).body.data.profile.avatar, filename);
+    assert.equal((await User.findById(profileId)).avatar, filename);
+
+    assert.equal((await firstAgent.delete('/api/profile/avatar')).status, 200);
+    assert.equal((await User.findById(profileId)).avatar, null);
+    assert.equal((await secondAgent.get(`/api/users/${profileId}`)).body.data.profile.avatar, null);
+  });
+
   it('reading clears the badge and tells the sender ("Seen"); replies go into the same chat', async () => {
     pushed.length = 0;
     assert.equal((await secondAgent.post(`/api/admin/team-chats/${first._id}/read`)).status, 200);

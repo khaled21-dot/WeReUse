@@ -124,6 +124,7 @@ export default function AssistantFab() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [clicked, setClicked] = useState(false); // the icon turns only after a click, not when the page loads
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -421,18 +422,24 @@ export default function AssistantFab() {
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setClicked(true);
+          setOpen((v) => !v);
+        }}
         aria-label={open ? `Close ${AI_NAME}` : `Ask ${AI_NAME}`}
         title={AI_NAME}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className={`group fixed right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
+        className={`fixed right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
           raised ? 'bottom-[5.25rem] sm:bottom-[5.75rem]' : 'bottom-5 sm:bottom-6'
         }`}
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {/* turns half a circle on hover, like the + turns below it. The mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
-        {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="pointer-events-none h-16 w-16 max-w-none transition-transform duration-500 group-hover:rotate-180 motion-reduce:transition-none" />}
+        {/* the mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
+        {/* each click turns the icon half a circle as it changes (the mark ↔ the X); not on page load */}
+        <span key={open ? 'x' : 'mark'} className={`pointer-events-none flex items-center justify-center ${clicked ? 'animate-turn-half motion-reduce:animate-none' : ''}`}>
+          {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="h-16 w-16 max-w-none" />}
+        </span>
       </button>
     </>
   );

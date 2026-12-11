@@ -71,6 +71,18 @@ describe("seeing someone's profile photo", () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it("an admin's profile shows their photo and the Admin badge, not a student ID", async () => {
+    const data = profileData('admin-photo.jpg');
+    Object.assign(data.profile, { name: 'Site Admin', isAdmin: true, adminBadge: { label: 'Admin', color: '#FFD700' }, studentId: null, department: 'WeReUse admin' });
+    userApi.profile.mockImplementation(() => ok(data));
+    renderApp('/users/s1');
+    const heading = await screen.findByRole('heading', { level: 1, name: /Site Admin/ });
+    expect(within(heading).getByText('Admin')).toBeInTheDocument();
+    expect(within(heading).queryByText('Verified student')).not.toBeInTheDocument();
+    expect(screen.queryByText('Student ID')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "View Site Admin's profile photo" })).toBeInTheDocument();
+  });
+
   it('no photo: only the initials, nothing to open', async () => {
     userApi.profile.mockImplementation(() => ok(profileData(null)));
     renderApp('/users/s1');

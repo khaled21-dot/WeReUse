@@ -1,4 +1,5 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,17 +17,34 @@ export const sellFabShown = (user, pathname) =>
 export default function SellFab() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [turning, setTurning] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => setTurning(false), [pathname]);
   if (!sellFabShown(user, pathname)) return null;
+
+  // a click turns the "+" a quarter circle, then opens the form (the button is hidden there, so it turns first).
+  // Ctrl/Cmd/Shift-clicks open a new tab as usual; people who ask for less motion go straight there.
+  const onClick = (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    e.preventDefault();
+    if (turning) return;
+    setTurning(true);
+    timer.current = setTimeout(() => navigate('/listings/new'), 250);
+  };
 
   return (
     <Link
       to="/listings/new"
+      onClick={onClick}
       aria-label="Sell an item"
       title="Sell an item"
-      className="group fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-900/25 transition hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:bottom-6 sm:right-6"
+      className="fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-900/25 transition hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:bottom-6 sm:right-6"
       style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <Plus className="h-7 w-7 transition-transform group-hover:rotate-90" aria-hidden="true" strokeWidth={2.5} />
+      <Plus className={`h-7 w-7 transition-transform duration-200 ${turning ? 'rotate-90' : ''}`} aria-hidden="true" strokeWidth={2.5} />
     </Link>
   );
 }

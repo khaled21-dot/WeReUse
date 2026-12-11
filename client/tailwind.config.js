@@ -28,6 +28,9 @@ export default {
         sans: ['"Figtree Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
       },
       borderRadius: { pass: '28px' },
+      // the assistant button's icon turns half a circle when it is clicked
+      keyframes: { 'turn-half': { from: { transform: 'rotate(-180deg)' }, to: { transform: 'rotate(0deg)' } } },
+      animation: { 'turn-half': 'turn-half 0.35s ease-out' },
       boxShadow: {
         card: '0 1px 2px rgba(15, 29, 43, 0.04), 0 1px 3px rgba(15, 29, 43, 0.06)',
         pop: '0 10px 30px -10px rgba(15, 29, 43, 0.25), 0 2px 6px rgba(15, 29, 43, 0.06)',

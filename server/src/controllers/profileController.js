@@ -33,9 +33,15 @@ const {
 } = require('../utils/validators');
 
 const { rewrapKeys } = require('./e2eeController');
-const { marketplaceIdFor } = require('../utils/staffAccount');
+const { marketplaceIdFor, staffAccountFor } = require('../utils/staffAccount');
 
 const modelFor = (account) => (account.role === 'admin' ? Admin : User);
+
+// an admin's marketplace account copies their name and photo: update it at once, so the profile, listings
+// and chats never show the old (deleted) photo until the admin's next page load
+const syncStaff = async (account) => {
+  if (account.role === 'admin') await staffAccountFor(account, { create: false });
+};
 const typeFor = (account) => (account.role === 'admin' ? 'admin' : 'student');
 
 // Fields that must never be changed here - the server refuses them instead of silently ignoring them.
@@ -81,6 +87,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   const Model = modelFor(req.user);
   await Model.updateOne({ _id: req.user._id }, { $set: updates }, { runValidators: true });
   const user = await Model.findById(req.user._id);
+  await syncStaff(user);
   res.json({ success: true, message: 'Profile updated.', data: { user } });
 });
 
@@ -279,6 +286,7 @@ exports.uploadAvatar = asyncHandler(async (req, res) => {
   if (previous && previous !== filename) await deleteAvatar(previous);
 
   const user = await Model.findById(req.user._id);
+  await syncStaff(user);
   res.json({ success: true, message: 'Profile photo updated.', data: { user } });
 });
 
@@ -289,6 +297,7 @@ exports.removeAvatar = asyncHandler(async (req, res) => {
   await Model.updateOne({ _id: req.user._id }, { $set: { avatar: null } });
   if (previous) await deleteAvatar(previous);
   const user = await Model.findById(req.user._id);
+  await syncStaff(user);
   res.json({ success: true, message: 'Profile photo removed.', data: { user } });
 });
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 vi.mock('../api', () => import('../test/apiMock.js'));
 
@@ -19,6 +20,19 @@ describe('floating "+" button', () => {
     renderApp('/about');
     await screen.findByText('About WeReUse');
     expect(floating()).toHaveAttribute('href', '/listings/new');
+  });
+
+  it('a click turns the "+" a quarter circle, then opens the item form', async () => {
+    const user = userEvent.setup();
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    renderApp('/about');
+    await screen.findByText('About WeReUse');
+    const plus = floating().querySelector('svg');
+    expect(plus.getAttribute('class')).not.toMatch(/rotate-90/);
+    await user.click(floating());
+    expect(plus.getAttribute('class')).toMatch(/rotate-90/);
+    expect(await screen.findByRole('heading', { level: 1, name: /Post an item|Sell|item/i })).toBeInTheDocument();
+    expect(floating()).toBeUndefined(); // hidden on the form itself
   });
 
   it('admins see it too', async () => {

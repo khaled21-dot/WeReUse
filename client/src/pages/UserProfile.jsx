@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Flag, IdCard, Loader2, Package, ShieldAlert, ShoppingBag, Star } from 'lucide-react';
+import AdminBadge from '../components/AdminBadge';
 import Alert from '../components/Alert';
 import Avatar from '../components/chat/Avatar';
 import ListingCard from '../components/ListingCard';
@@ -194,18 +195,24 @@ export default function UserProfile() {
             <div className="min-w-0 flex-1">
               <h1 id="profile-name" className="flex flex-wrap items-center gap-2 text-3xl font-bold">
                 {profile.name}
-                {profile.isVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[13px] font-semibold text-green-800">
-                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Verified student
-                  </span>
+                {profile.isAdmin ? (
+                  <AdminBadge badge={profile.adminBadge} size="sm" />
+                ) : (
+                  profile.isVerified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-[13px] font-semibold text-green-800">
+                      <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      Verified student
+                    </span>
+                  )
                 )}
               </h1>
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1 text-sm">
-                <IdCard className="h-4 w-4 text-ink-faint" aria-hidden="true" />
-                <span className="text-ink-faint">Student ID</span>
-                <span className="font-semibold tracking-wide">{profile.studentId}</span>
-              </p>
+              {profile.studentId && (
+                <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1 text-sm">
+                  <IdCard className="h-4 w-4 text-ink-faint" aria-hidden="true" />
+                  <span className="text-ink-faint">Student ID</span>
+                  <span className="font-semibold tracking-wide">{profile.studentId}</span>
+                </p>
+              )}
               <p className="mt-1 text-ink-soft">
                 {[profile.department, profile.batch && `Batch ${profile.batch}`].filter(Boolean).join(' · ') || 'Student'} · Member since {formatDate(profile.memberSince)}
               </p>

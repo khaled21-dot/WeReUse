@@ -5,6 +5,7 @@
  */
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Admin = require('../models/Admin');
 const Listing = require('../models/Listing');
 const Category = require('../models/Category');
 const Order = require('../models/Order');
@@ -27,6 +28,7 @@ const {
 } = require('../utils/validators');
 const { refreshSellerRating } = require('./ratingController');
 const { presentListing, listingWithRelations } = require('./listingController');
+const { staffAccountFor } = require('../utils/staffAccount');
 
 const notFound = () => new AppError('This profile is not available.', 404, { code: 'NOT_FOUND' });
 const sameId = (a, b) => String(a) === String(b);
@@ -72,6 +74,16 @@ const moderationView = (u) => ({
 exports.getProfile = asyncHandler(async (req, res) => {
   const target = await loadStudent(req.params.id);
   const viewer = req.user;
+  // an admin's marketplace account: take the name, photo and badge from the admin record (always current)
+  let adminBadge = null;
+  if (target.staffOf) {
+    const admin = await Admin.findById(target.staffOf).select('name avatar adminBadge');
+    if (admin) {
+      const synced = await staffAccountFor(admin, { create: false });
+      if (synced) Object.assign(target, { name: synced.name, avatar: synced.avatar });
+      adminBadge = { label: admin.adminBadge?.label || 'Admin', color: admin.adminBadge?.color || '#FFD700' };
+    }
+  }
   const isAdmin = viewer.role === 'admin';
   const isMe = !isAdmin && sameId(viewer._id, target._id);
   // Blocked and removed accounts are hidden from other students
@@ -102,6 +114,7 @@ exports.getProfile = asyncHandler(async (req, res) => {
         // the university ID number: shown to verified students and admins (not to accounts whose own ID is unchecked)
         studentId: target.staffOf || (!isAdmin && !isMe && viewer.verificationStatus !== 'verified') ? null : target.universityRegNumber,
         isAdmin: Boolean(target.staffOf), // an admin's marketplace account
+        adminBadge,
         memberSince: target.createdAt,
         isVerified: target.verificationStatus === 'verified',
         rating: target.rating || 0,
