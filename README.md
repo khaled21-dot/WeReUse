@@ -9,7 +9,7 @@
 
 > The server runs on a free plan, so the first page load after a quiet period can take up to a minute while it wakes up.
 
-WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations), WeReUse AI Assistant** (the project's own price assistant) and **admin team tools** (admin list, admin-to-admin messages, removing admins).
+WeReUse contains: **authentication, profile management, notifications, categories, listings, messaging, ratings, the complaint box, reporting & moderation, demo payments (wallet, orders, pickup locations), WeReUse AI Assistant** (the project's own price assistant, and a chat that finds items from a description and answers questions) and **admin team tools** (admin list, admin-to-admin messages, removing admins).
 
 ---
 
@@ -185,6 +185,12 @@ per card; the dashboard updates by itself):
    the name on the card are approved. A card that is clearly someone else's is rejected with the reason.
    Anything unclear goes to an admin, who sees the card and WeReUse AI Assistant's notes side by side.
 
+The **university name is not checked**: it is printed in a stylised logo font that OCR cannot read reliably,
+so the registration number, the name and the barcode decide. A correct number and the full name give 100%
+confidence; a barcode that does not match the printed ID lowers it. Saved checks from before this change are
+cleaned once with `npm --prefix server run autoverify:remove-university` (shows what would change; add
+`-- --yes` to save).
+
 ## 14. Accounts
 
 - A **rejected** sign-up no longer blocks its email or registration number: registering again
@@ -301,6 +307,15 @@ API: `GET /api/admin/admins`, `DELETE /api/admin/admins/:id`, `GET /api/admin/te
   panel (remembered per browser; only one tab plays it).
 - **Floating "+" button** in the bottom-right corner after login: post an item from any page (hidden where it
   would cover a chat box or on the item form itself).
+- **Floating WeReUse AI Assistant button** right above the "+": a chat that greets the student by full name,
+  finds items from a description and answers questions about WeReUse (section 8). The chat can be made
+  bigger (expand button in its header, remembered) and its message box grows with longer text
+  (Enter sends, Shift+Enter starts a new line).
+- **Light and dark theme:** the moon / sun button in the navbar. The first visit follows the device setting,
+  then the choice is remembered (set before the page is drawn, so there is no white flash). Pale-gold boxes
+  and gold buttons stay readable in both themes.
+- **The WeReUse logo** is transparent everywhere (no white disc behind it, also in dark mode): larger in the
+  navbar, on the login page, in the footer and on the student pass, and filling the circle on the home page.
 - **Chat avatars** open the person's profile.
 - The home page badge reads **"For students only"**.
 
