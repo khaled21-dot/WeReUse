@@ -323,7 +323,8 @@ export default function AssistantFab() {
         }`}
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="h-9 w-9" />}
+        {/* the mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
+        {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="pointer-events-none h-16 w-16 max-w-none" />}
       </button>
     </>
   );
