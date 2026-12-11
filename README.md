@@ -307,7 +307,8 @@ API: `GET /api/admin/admins`, `DELETE /api/admin/admins/:id`, `GET /api/admin/te
   panel (remembered per browser; only one tab plays it).
 - **Floating "+" button** in the bottom-right corner after login: post an item from any page (hidden where it
   would cover a chat box or on the item form itself).
-- **Floating WeReUse AI Assistant button** right above the "+": a chat that greets the student by full name,
+- **Floating WeReUse AI Assistant button** right above the "+" (the AI mark, the logo's blue and green arrows
+  with a sparkle, fills the round button, the same size as the "+"): a chat that greets the student by full name,
   finds items from a description and answers questions about WeReUse (section 8). The chat can be made
   bigger (expand button in its header, remembered) and its message box grows with longer text
   (Enter sends, Shift+Enter starts a new line).
