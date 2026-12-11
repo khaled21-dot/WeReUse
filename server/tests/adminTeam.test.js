@@ -144,7 +144,11 @@ describe('Admin messages (admin-to-admin chat)', () => {
     const profile = (await secondAgent.get(`/api/users/${profileId}`)).body.data.profile;
     assert.equal(profile.avatar, filename);
     assert.equal(profile.adminBadge.label, 'Admin');
-    assert.equal(profile.studentId, null);
+    assert.equal(profile.studentId, first.universityRegNumber, "another admin sees the admin's university ID");
+    const asStudent = await student.get(`/api/users/${profileId}`);
+    assert.equal(asStudent.status, 200);
+    assert.equal(asStudent.body.data.profile.studentId, null, "students do not see an admin's university ID");
+    assert.equal(asStudent.body.data.profile.universityRegNumber, undefined);
     assert.equal((await secondAgent.get(`/api/profile/avatars/${filename}`)).status, 200); // the photo itself loads
 
     // even an out-of-date copy (from before this fix) is corrected when the profile is opened

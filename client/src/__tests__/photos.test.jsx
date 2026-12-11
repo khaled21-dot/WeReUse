@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 vi.mock('../api', () => import('../test/apiMock.js'));
 
 import { authApi, categoryApi, listingApi, ok, profileApi, resetApiMocks, userApi } from '../test/apiMock.js';
-import { makeUser, pngFile, renderApp } from '../test/helpers.jsx';
+import { makeAdmin, makeUser, pngFile, renderApp } from '../test/helpers.jsx';
 
 beforeEach(() => {
   resetApiMocks();
@@ -81,6 +81,17 @@ describe("seeing someone's profile photo", () => {
     expect(within(heading).queryByText('Verified student')).not.toBeInTheDocument();
     expect(screen.queryByText('Student ID')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: "View Site Admin's profile photo" })).toBeInTheDocument();
+  });
+
+  it("another admin sees the admin's university ID, like on a student's profile", async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeAdmin() }));
+    const data = profileData(null);
+    Object.assign(data.profile, { name: 'Rina Akter', isAdmin: true, adminBadge: { label: 'Admin', color: '#FFD700' }, studentId: 'ADMIN-0202' });
+    userApi.profile.mockImplementation(() => ok(data));
+    renderApp('/users/s1');
+    await screen.findByRole('heading', { level: 1, name: /Rina Akter/ });
+    expect(screen.getByText('Student ID')).toBeInTheDocument();
+    expect(screen.getByText('ADMIN-0202')).toBeInTheDocument();
   });
 
   it('no photo: only the initials, nothing to open', async () => {

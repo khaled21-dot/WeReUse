@@ -76,12 +76,14 @@ exports.getProfile = asyncHandler(async (req, res) => {
   const viewer = req.user;
   // an admin's marketplace account: take the name, photo and badge from the admin record (always current)
   let adminBadge = null;
+  let adminRegNumber = null; // the admin's real university ID (the marketplace account only holds a placeholder)
   if (target.staffOf) {
-    const admin = await Admin.findById(target.staffOf).select('name avatar adminBadge');
+    const admin = await Admin.findById(target.staffOf).select('name avatar adminBadge universityRegNumber');
     if (admin) {
       const synced = await staffAccountFor(admin, { create: false });
       if (synced) Object.assign(target, { name: synced.name, avatar: synced.avatar });
       adminBadge = { label: admin.adminBadge?.label || 'Admin', color: admin.adminBadge?.color || '#FFD700' };
+      adminRegNumber = admin.universityRegNumber || null;
     }
   }
   const isAdmin = viewer.role === 'admin';
@@ -111,8 +113,15 @@ exports.getProfile = asyncHandler(async (req, res) => {
         avatar: target.avatar || null,
         department: target.department || '',
         batch: target.batch || '',
-        // the university ID number: shown to verified students and admins (not to accounts whose own ID is unchecked)
-        studentId: target.staffOf || (!isAdmin && !isMe && viewer.verificationStatus !== 'verified') ? null : target.universityRegNumber,
+        // the university ID number: a student's is shown to verified students and admins (not to accounts whose
+        // own ID is unchecked); an admin's is shown only to other admins
+        studentId: target.staffOf
+          ? isAdmin
+            ? adminRegNumber
+            : null
+          : !isAdmin && !isMe && viewer.verificationStatus !== 'verified'
+            ? null
+            : target.universityRegNumber,
         isAdmin: Boolean(target.staffOf), // an admin's marketplace account
         adminBadge,
         memberSince: target.createdAt,
@@ -125,7 +134,7 @@ exports.getProfile = asyncHandler(async (req, res) => {
         ...(isAdmin
           ? {
               email: target.email,
-              universityRegNumber: target.universityRegNumber,
+              universityRegNumber: target.staffOf ? adminRegNumber : target.universityRegNumber,
               verificationStatus: target.verificationStatus,
               walletBalance: target.walletBalance || 0,
               reportCount,
