@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, MessageSquareWarning } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import { useToast } from '../context/ToastContext';
 import { adminApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { formatTaka } from '../utils/payments';
 import { COMPLAINT_CATEGORY_LABELS, COMPLAINT_STATUS } from '../utils/support';
+import { ListSkeleton } from '../components/Skeleton';
 
 const TABS = [
   { key: 'open', label: 'Open' },
@@ -167,9 +167,7 @@ export default function AdminComplaints() {
         </Alert>
       )}
       {loading && !data && (
-        <div className="flex justify-center py-12">
-          <Spinner className="h-7 w-7 text-blue-600" label="Loading complaints" />
-        </div>
+        <ListSkeleton rows={4} label="Loading complaints" />
       )}
       {data && data.complaints.length === 0 && <p className="mt-4 rounded-xl border border-line bg-surface p-8 text-center text-ink-faint">No complaints here.</p>}
       {data && data.complaints.length > 0 && (

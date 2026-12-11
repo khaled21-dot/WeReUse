@@ -155,6 +155,8 @@ export const aiApi = {
   model: () => api.get('/ai/model'), //                   admin: accuracy and training facts
   retrain: () => api.post('/ai/model/retrain'), //        admin
   ask: (message) => api.post('/ai/assistant', { message }), // the assistant chat: { reply, kind, listings?, browseLink?, links, suggestions }
+  history: () => api.get('/ai/assistant/history'), //       { messages (last 7 days, oldest first), keepDays }
+  clearHistory: () => api.delete('/ai/assistant/history'), // "Clear chat"
 };
 
 // ---- end-to-end encrypted chat: key directory (the server never sees private keys or message text) ----

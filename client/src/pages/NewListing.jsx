@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Lock, X } from 'lucide-react';
-import Spinner from '../components/Spinner';
 import PriceHelper from '../components/ai/PriceHelper';
 import Alert from '../components/Alert';
 import PhotoPicker from '../components/PhotoPicker';
@@ -11,6 +10,7 @@ import { categoryApi, listingApi, pickupApi } from '../api';
 import ListingPickupField from '../components/ListingPickupField';
 import { parseApiError } from '../api/client';
 import { CONDITION_OPTIONS, MAX_PHOTOS, TYPE_OPTIONS, UNIT_OPTIONS, buildListingFormData, imageUrl, validateListingForm } from '../utils/listings';
+import { FormSkeleton } from '../components/Skeleton';
 
 const EMPTY = {
   title: '',
@@ -223,9 +223,7 @@ export default function NewListing() {
 
   if (loadState !== 'ready') {
     return loadState === 'loading' ? (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner className="h-8 w-8 text-blue-600" label="Loading your item" />
-      </div>
+      <FormSkeleton label="Loading your item" />
     ) : (
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <Alert variant="error">{loadError}</Alert>

@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { categoryApi, listingApi } from '../api';
 import { parseApiError } from '../api/client';
 import { CONDITION_OPTIONS, MAX_PRICE, TYPE_OPTIONS } from '../utils/listings';
+import { ListingCardSkeleton } from '../components/Skeleton';
 
 const PAGE_SIZE = 12;
 const SORTS = [
@@ -283,7 +284,7 @@ export default function Listings() {
           )}
 
           <ul className={`grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 ${loading && !firstLoad ? 'opacity-60' : ''}`}>
-            {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-xl bg-paper" aria-hidden="true" />)}
+            {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} aria-hidden="true"><ListingCardSkeleton /></li>)}
             {listings.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}

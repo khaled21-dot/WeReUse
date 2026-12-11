@@ -122,6 +122,18 @@ describe('Admin messages (admin-to-admin chat)', () => {
     assert.equal((await firstAgent.get('/api/admin/team-chats')).body.data.chats[0].lastMessage.mine, true);
   });
 
+  it("each admin's photo and name lead to their marketplace profile (/users/:id)", async () => {
+    const { profileId } = (await secondAgent.get('/api/admin/team-chats')).body.data.chats[0].with;
+    assert.ok(profileId, 'a profile id is sent');
+    const staff = await User.findById(profileId).lean();
+    assert.equal(String(staff.staffOf), String(first._id), "it is the First Admin's marketplace account");
+    assert.equal((await firstAgent.get(`/api/admin/team-chats/${second._id}`)).body.data.with.profileId, String((await User.findOne({ staffOf: second._id }))._id));
+    // and the profile page opens
+    const profile = await secondAgent.get(`/api/users/${profileId}`);
+    assert.equal(profile.status, 200, JSON.stringify(profile.body));
+    assert.equal(profile.body.data.profile.isAdmin, true);
+  });
+
   it('reading clears the badge and tells the sender ("Seen"); replies go into the same chat', async () => {
     pushed.length = 0;
     assert.equal((await secondAgent.post(`/api/admin/team-chats/${first._id}/read`)).status, 200);

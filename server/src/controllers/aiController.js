@@ -10,6 +10,7 @@ const Category = require('../models/Category');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const User = require('../models/User');
+const AssistantMessage = require('../models/AssistantMessage');
 const { parse, aiEstimateSchema, assistantAskSchema } = require('../utils/validators');
 const assistant = require('../ai/assistant');
 const chat = require('../ai/chatAssistant');
@@ -116,13 +117,37 @@ async function findItems(search) {
   return { items: ranked.map((r) => r.l), total: ranked.length, main: main && main.n ? main.k : null };
 }
 
+/** Saves one question and its answer (items as ids only - they are looked up fresh when shown again). */
+async function saveExchange(owner, question, answer) {
+  const at = Date.now();
+  await AssistantMessage.insertMany([
+    { owner, from: 'me', text: question, createdAt: new Date(at) },
+    {
+      owner,
+      from: 'ai',
+      text: answer.reply,
+      kind: answer.kind,
+      listingIds: answer.listings ? answer.listings.map((l) => l.id) : undefined,
+      total: answer.total,
+      browseLink: answer.browseLink,
+      links: answer.links && answer.links.length ? answer.links : undefined,
+      createdAt: new Date(at + 1), // always after the question
+    },
+  ]);
+}
+
 /** POST /api/ai/assistant   { message } -> { reply, kind, listings?, total?, browseLink?, links, suggestions } */
 exports.ask = asyncHandler(async (req, res) => {
   const { message } = parse(assistantAskSchema, req.body);
   const categories = (await Category.find({ isActive: true }).select('name').sort({ name: 1 }).lean()).map((c) => ({ id: String(c._id), name: c.name }));
   const plan = chat.understand(message, { categories });
   const name = fullName(req.user.name); // greet by the full name
-  const send = (data) => res.json({ success: true, data: { links: [], suggestions: [], ...data } });
+  // every question and answer is saved for AssistantMessage.KEEP_DAYS days (then MongoDB deletes it)
+  const send = async (data) => {
+    const answer = { links: [], suggestions: [], ...data };
+    await saveExchange(req.user._id, message, answer);
+    res.json({ success: true, data: answer });
+  };
 
   if (plan.intent === 'greeting') {
     return send({
@@ -186,4 +211,52 @@ exports.ask = asyncHandler(async (req, res) => {
       'Sorry, I did not understand that. Describe the item you need (for example "a used bicycle under 5000") or ask me about verification, selling, paying, pickup or safety.',
     suggestions: chat.SUGGESTIONS,
   });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Chat history (the last 7 days)
+// ---------------------------------------------------------------------------------------------------
+const HISTORY_LIMIT = 200; // newest messages sent back
+
+/** The items of old answers that are still on offer and visible to everyone (as on the browse page). */
+async function stillVisible(ids, req) {
+  if (!ids.length) return new Map();
+  const [activeIds, blocked] = await Promise.all([Category.find({ isActive: true }).distinct('_id'), User.find({ status: { $ne: 'active' } }).distinct('_id')]);
+  const filter = { _id: { $in: ids }, status: 'available', category: { $in: activeIds } };
+  if (blocked.length) filter.seller = { $nin: blocked };
+  const found = await listingWithRelations(Listing.find(filter)).lean();
+  return new Map(found.map((l) => [String(l._id), presentListing(l, req.user, req.marketplaceId)]));
+}
+
+/** GET /api/ai/assistant/history   -> { messages: [...oldest first], keepDays } (only the logged-in account's) */
+exports.history = asyncHandler(async (req, res) => {
+  const since = new Date(Date.now() - AssistantMessage.KEEP_SECONDS * 1000); // MongoDB's clean-up can lag a minute
+  const docs = (
+    await AssistantMessage.find({ owner: req.user._id, createdAt: { $gte: since } })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(HISTORY_LIMIT)
+      .lean()
+  ).reverse();
+  const items = await stillVisible([...new Set(docs.flatMap((d) => (d.listingIds || []).map(String)))], req);
+  const messages = docs.map((d) => {
+    const m = { id: String(d._id), from: d.from, text: d.text, createdAt: d.createdAt };
+    if (d.from === 'ai') {
+      m.kind = d.kind;
+      m.links = d.links || [];
+      if (d.listingIds) {
+        m.listings = d.listingIds.map((id) => items.get(String(id))).filter(Boolean);
+        m.gone = d.listingIds.length - m.listings.length; // sold, deleted or hidden since
+        m.total = d.total;
+        m.browseLink = d.browseLink;
+      }
+    }
+    return m;
+  });
+  res.json({ success: true, data: { messages, keepDays: AssistantMessage.KEEP_DAYS } });
+});
+
+/** DELETE /api/ai/assistant/history   - "Clear chat": deletes the logged-in account's assistant chat now */
+exports.clearHistory = asyncHandler(async (req, res) => {
+  const { deletedCount } = await AssistantMessage.deleteMany({ owner: req.user._id });
+  res.json({ success: true, message: 'Chat cleared.', data: { deleted: deletedCount } });
 });

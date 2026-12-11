@@ -1,6 +1,6 @@
 /**
  * Removing a student account completely: their items (and photos), chats, notifications, ratings,
- * reports, complaints, wallet history, chat keys, support chat and private files (ID card, profile photo).
+ * reports, complaints, wallet history, chat keys, support chat, WeReUse AI Assistant chat and private files (ID card, profile photo).
  * Completed orders stay, so the other side keeps their purchase / sale history ("Deleted account").
  */
 const User = require('../models/User');
@@ -15,6 +15,7 @@ const WalletTransaction = require('../models/WalletTransaction');
 const ChatKey = require('../models/ChatKey');
 const SupportThread = require('../models/SupportThread');
 const SupportMessage = require('../models/SupportMessage');
+const AssistantMessage = require('../models/AssistantMessage');
 const { deleteIdCard, deleteAvatar, deleteListingImages } = require('./fileStore');
 const { disconnectUser } = require('./realtime');
 
@@ -42,6 +43,7 @@ async function deleteStudentCompletely(userOrId) {
     ChatKey.deleteMany({ user: id }),
     SupportMessage.deleteMany({ thread: { $in: supportThreads } }),
     SupportThread.deleteMany({ user: id }),
+    AssistantMessage.deleteMany({ owner: id }),
   ]);
   const removed = await User.deleteOne({ _id: id });
 
@@ -192,6 +194,7 @@ async function removeAdminCompletely(adminOrId) {
     deleteIdCard(admin.idCardImageUrl),
     deleteAvatar(admin.avatar),
     LoginThrottle.deleteMany({ email: admin.email }).catch(() => {}),
+    AssistantMessage.deleteMany({ owner: admin._id }),
   ]);
   return { name: admin.name, email: admin.email };
 }

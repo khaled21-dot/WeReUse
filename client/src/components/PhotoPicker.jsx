@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Star, X } from 'lucide-react';
+import { Crop, ImagePlus, Star, X } from 'lucide-react';
 import { MAX_PHOTOS, MAX_PHOTO_MB, validatePhoto } from '../utils/listings';
+import PhotoCropDialog from './PhotoCropDialog';
 
 /**
  * Up to 5 product photos: click or drag them in, remove one, or make one the cover (the first photo
  * is what buyers see in the list). It validates each file and reports problems with onError(message).
+ * Each new photo opens the crop dialog first (crop it or keep it as it is); a photo already added can
+ * be cropped again with its Crop button.
  */
 export default function PhotoPicker({ photos, onChange, onError, error, id = 'photos' }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [previews, setPreviews] = useState([]);
+  const [queue, setQueue] = useState([]); // new photos waiting for the crop dialog
+  const [recrop, setRecrop] = useState(null); // index of an added photo being cropped again
 
   useEffect(() => {
     const urls = photos.map((file) => URL.createObjectURL(file));
@@ -18,22 +23,29 @@ export default function PhotoPicker({ photos, onChange, onError, error, id = 'ph
   }, [photos]);
 
   const addFiles = (fileList) => {
-    const next = [...photos];
+    const next = [...queue];
     let problem = '';
     for (const file of Array.from(fileList || [])) {
       const message = validatePhoto(file);
       if (message) {
         problem = `${file.name}: ${message}`;
-      } else if (next.length >= MAX_PHOTOS) {
+      } else if (photos.length + next.length >= MAX_PHOTOS) {
         problem = `You can add up to ${MAX_PHOTOS} photos.`;
         break;
       } else {
         next.push(file);
       }
     }
-    onChange(next);
+    setQueue(next);
     onError(problem);
   };
+
+  // the first waiting photo: add it (cropped or as it is) or skip it, then the next one opens
+  const takeQueued = (file) => {
+    if (file) onChange([...photos, file]);
+    setQueue((q) => q.slice(1));
+  };
+  const cropping = recrop !== null ? photos[recrop] : queue[0];
 
   const remove = (index) => {
     onChange(photos.filter((_, i) => i !== index));
@@ -73,6 +85,15 @@ export default function PhotoPicker({ photos, onChange, onError, error, id = 'ph
                   Make cover
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setRecrop(index)}
+                className="ml-auto rounded-full p-1.5 text-ink-soft hover:bg-blue-50 hover:text-blue-700"
+                aria-label={`Crop photo ${index + 1}`}
+                title="Crop"
+              >
+                <Crop className="h-4 w-4" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={() => remove(index)}
@@ -126,6 +147,31 @@ export default function PhotoPicker({ photos, onChange, onError, error, id = 'ph
           {error}
         </p>
       )}
+
+      {cropping &&
+        (recrop !== null ? (
+          <PhotoCropDialog
+            file={cropping}
+            title={`Crop photo ${recrop + 1}`}
+            doneLabel="Save crop"
+            onDone={(file) => {
+              onChange(photos.map((p, i) => (i === recrop ? file : p)));
+              setRecrop(null);
+            }}
+            onCancel={() => setRecrop(null)}
+          />
+        ) : (
+          <PhotoCropDialog
+            file={cropping}
+            title="Crop the photo"
+            step={queue.length > 1 ? `${queue.length} photos waiting` : undefined}
+            doneLabel="Add cropped photo"
+            onDone={takeQueued}
+            onKeep={() => takeQueued(queue[0])}
+            keepLabel="Add as it is"
+            onCancel={() => takeQueued(null)}
+          />
+        ))}
     </div>
   );
 }

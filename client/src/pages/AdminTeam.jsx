@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Mail, MessagesSquare, Phone, RefreshCw, Search, UserMinus, Users } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
 import AdminBadge from '../components/AdminBadge';
 import { useToast } from '../context/ToastContext';
 import { adminApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDate, timeAgo } from '../utils/format';
+import { ListSkeleton } from '../components/Skeleton';
 
 const matches = (admin, q) => [admin.name, admin.email, admin.phone].some((v) => (v || '').toLowerCase().includes(q));
 
@@ -150,9 +150,7 @@ export default function AdminTeam() {
       )}
 
       {loading && !admins && (
-        <div className="flex justify-center py-12">
-          <Spinner className="h-7 w-7 text-blue-600" label="Loading admins" />
-        </div>
+        <ListSkeleton round rows={4} label="Loading admins" />
       )}
 
       {shown &&

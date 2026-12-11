@@ -3,6 +3,7 @@ import { RefreshCw, Search, Tag } from 'lucide-react';
 import Alert from '../components/Alert';
 import { categoryApi } from '../api';
 import { parseApiError } from '../api/client';
+import { Skeleton } from '../components/Skeleton';
 
 // What students see: only the categories an admin has left ACTIVE (the server filters them).
 export default function Categories() {
@@ -92,7 +93,7 @@ export default function Categories() {
       )}
 
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="h-16 animate-pulse rounded-xl bg-paper" aria-hidden="true" />)}
+        {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="flex h-16 items-center gap-3 rounded-xl border border-line bg-surface px-4" aria-hidden="true"><Skeleton className="h-9 w-9 !rounded-lg" /><Skeleton className="h-4 flex-1" /></li>)}
 
         {visible.map((category) => (
           <li key={category.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-4">

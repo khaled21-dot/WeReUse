@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, ImageOff, Maximize2, Minimize2, SendHorizontal, X } from 'lucide-react';
+import { ArrowRight, ImageOff, Maximize2, Minimize2, SendHorizontal, Trash2, X } from 'lucide-react';
 import { aiApi } from '../../api';
 import { parseApiError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,17 @@ const STARTERS = ['Find a used laptop under 30k', 'Free books', 'How do I get ve
 const MAX_LENGTH = 300;
 const EXPANDED_KEY = 'wereuse:assistantExpanded'; // the student's size choice, kept between visits
 const MAX_INPUT_HEIGHT = 140; // px: the message box grows with the text up to about 6 lines
+
+/** "Today", "Yesterday" or "Mon, 7 Dec" - the date line above each day's messages */
+function dayLabel(date) {
+  const d = new Date(date);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
 
 const savedExpanded = () => {
   try {
@@ -59,6 +70,11 @@ function AssistantMessage({ m, onLink, onSuggestion, busy, wide = false }) {
               <ResultItem key={l.id} listing={l} onOpen={onLink} />
             ))}
           </ul>
+        )}
+        {m.gone > 0 && (
+          <p className="text-xs text-ink-faint">
+            {m.gone === 1 ? '1 item from this answer is' : `${m.gone} items from this answer are`} no longer available.
+          </p>
         )}
         {(m.browseLink && m.total > (m.listings?.length || 0)) || m.links?.length ? (
           <div className="flex flex-wrap gap-1.5">
@@ -112,19 +128,56 @@ export default function AssistantFab() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(savedExpanded);
+  // the saved chat (last 7 days) is loaded the first time the panel opens
+  const [saved, setSaved] = useState({ status: 'idle', keepDays: 7 });
+  const [confirmClear, setConfirmClear] = useState(false);
   const panelId = useId();
   const titleId = useId();
   const inputRef = useRef(null);
   const buttonRef = useRef(null);
   const listRef = useRef(null);
   const nextId = useRef(0);
+  const loadedFor = useRef(null); // the account whose saved chat was requested
 
   // a different account (or logging out) starts a new conversation
   const userId = user?.id;
   useEffect(() => {
     setMessages([]);
     setOpen(false);
+    setSaved({ status: 'idle', keepDays: 7 });
+    setConfirmClear(false);
+    loadedFor.current = null;
   }, [userId]);
+
+  useEffect(() => {
+    if (!open || !userId || loadedFor.current === userId) return;
+    loadedFor.current = userId;
+    let active = true;
+    let done = false;
+    setSaved((v) => ({ ...v, status: 'loading' }));
+    aiApi
+      .history()
+      .then(({ data }) => {
+        done = true;
+        if (!active || loadedFor.current !== userId) return;
+        const old = data.data.messages || [];
+        // anything typed while it was loading stays after the saved chat
+        setMessages((list) => [...old, ...list.filter((m) => m.local)]);
+        setSaved({ status: 'ready', keepDays: data.data.keepDays || 7 });
+      })
+      .catch(() => {
+        done = true;
+        if (active && loadedFor.current === userId) setSaved((v) => ({ ...v, status: 'error' }));
+      });
+    return () => {
+      active = false;
+      // closed before it arrived: load it again next time the panel opens
+      if (!done && loadedFor.current === userId) {
+        loadedFor.current = null;
+        setSaved((v) => ({ ...v, status: 'idle' }));
+      }
+    };
+  }, [open, userId]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -158,7 +211,19 @@ export default function AssistantFab() {
   if (!user || user.mustChangePassword || HIDDEN_ON.some((re) => re.test(pathname))) return null;
   const raised = sellFabShown(user, pathname); // sit above the "+"
 
-  const add = (m) => setMessages((list) => [...list, { id: (nextId.current += 1), ...m }]);
+  const add = (m) => setMessages((list) => [...list, { id: `local-${(nextId.current += 1)}`, local: true, createdAt: new Date().toISOString(), ...m }]);
+
+  const clearChat = async () => {
+    try {
+      await aiApi.clearHistory();
+      setMessages([]);
+    } catch (err) {
+      add({ from: 'ai', error: true, text: parseApiError(err).message || 'Could not clear the chat. Please try again.' });
+    } finally {
+      setConfirmClear(false);
+      inputRef.current?.focus();
+    }
+  };
 
   const send = async (text) => {
     const message = text.trim().slice(0, MAX_LENGTH);
@@ -202,7 +267,7 @@ export default function AssistantFab() {
   // expanded: from just below the navbar (4rem + its 3px line) down to the round buttons
   const size = expanded
     ? { cls: 'w-[calc(100vw-1.5rem)] sm:w-[min(52rem,calc(100vw-3rem))]', style: { height: `calc(100vh - ${room} - 4.75rem)` } }
-    : { cls: 'w-[calc(100vw-1.5rem)] sm:w-[26rem]', style: { maxHeight: `min(40rem, calc(100vh - ${room}))` } };
+    : { cls: 'w-[calc(100vw-1.5rem)] sm:w-[26rem]', style: { maxHeight: `min(40rem, calc(100vh - ${room} - 4.75rem))` } } // never over the navbar;
 
   return (
     <>
@@ -225,6 +290,17 @@ export default function AssistantFab() {
               </h2>
               <p className="text-xs text-ink-soft">Finds items and answers questions</p>
             </div>
+            {messages.some((m) => !m.error) && (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                aria-label="Clear chat"
+                title="Clear chat"
+                className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/5 hover:text-coral-700"
+              >
+                <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleSize}
@@ -248,7 +324,20 @@ export default function AssistantFab() {
             </button>
           </header>
 
+          {confirmClear && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-line bg-coral-50 px-4 py-2.5 text-sm text-coral-800" role="alertdialog" aria-label="Clear chat">
+              <span className="flex-1">Delete this whole chat now?</span>
+              <button type="button" onClick={clearChat} className="btn btn-danger px-3 py-1 text-xs">
+                Delete
+              </button>
+              <button type="button" onClick={() => setConfirmClear(false)} className="btn btn-secondary px-3 py-1 text-xs">
+                Cancel
+              </button>
+            </div>
+          )}
+
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+            <p className="text-center text-[11px] text-ink-faint">Your chat is kept for {saved.keepDays} days, then deleted automatically.</p>
             <AssistantMessage
               m={{
                 text: `Hi${fullName ? ` ${fullName}` : ''}! I am ${AI_NAME}. Describe what you are looking for - for example "a calculator for engineering under 1500" - and I will find it. You can also ask me how WeReUse works.`,
@@ -258,15 +347,34 @@ export default function AssistantFab() {
               onSuggestion={send}
               busy={busy}
             />
-            {messages.map((m) =>
-              m.from === 'me' ? (
-                <div key={m.id} className="flex justify-end">
-                  <p className="max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-blue-600 px-3.5 py-2.5 text-sm text-white">{m.text}</p>
-                </div>
-              ) : (
-                <AssistantMessage key={m.id} m={m} onLink={onLink} onSuggestion={send} busy={busy} wide={expanded} />
-              )
+            {saved.status === 'loading' && (
+              <p className="text-center text-xs text-ink-soft" role="status">
+                Loading your earlier chat…
+              </p>
             )}
+            {saved.status === 'error' && <p className="text-center text-xs text-ink-soft">Your earlier chat could not be loaded.</p>}
+            {messages.map((m, i) => {
+              const day = m.createdAt ? dayLabel(m.createdAt) : null;
+              const newDay = day && (i === 0 || !messages[i - 1].createdAt || dayLabel(messages[i - 1].createdAt) !== day);
+              return (
+                <div key={m.id} className="space-y-3">
+                  {newDay && (
+                    <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                      {day}
+                      <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                    </p>
+                  )}
+                  {m.from === 'me' ? (
+                    <div className="flex justify-end">
+                      <p className="max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-blue-600 px-3.5 py-2.5 text-sm text-white">{m.text}</p>
+                    </div>
+                  ) : (
+                    <AssistantMessage m={m} onLink={onLink} onSuggestion={send} busy={busy} wide={expanded} />
+                  )}
+                </div>
+              );
+            })}
             {busy && (
               <div className="flex items-center gap-2 text-sm text-ink-soft" role="status">
                 <ReUseAiMark className="h-6 w-6 animate-pulse" />
@@ -318,13 +426,13 @@ export default function AssistantFab() {
         title={AI_NAME}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className={`fixed right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
+        className={`group fixed right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
           raised ? 'bottom-[5.25rem] sm:bottom-[5.75rem]' : 'bottom-5 sm:bottom-6'
         }`}
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {/* the mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
-        {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="pointer-events-none h-16 w-16 max-w-none" />}
+        {/* turns half a circle on hover, like the + turns below it. The mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
+        {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="pointer-events-none h-16 w-16 max-w-none transition-transform duration-500 group-hover:rotate-180 motion-reduce:transition-none" />}
       </button>
     </>
   );

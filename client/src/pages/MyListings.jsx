@@ -8,6 +8,7 @@ import { listingApi, pickupApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDate } from '../utils/format';
 import { CONDITION_LABELS, TYPE_BADGE, TYPE_LABELS, imageUrl, priceLabel } from '../utils/listings';
+import { RowSkeleton } from '../components/Skeleton';
 
 const TABS = [
   { key: 'all', label: 'All' },
@@ -137,7 +138,7 @@ export default function MyListings() {
       )}
 
       <ul className={`mt-5 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface ${loading && listings.length ? 'opacity-60' : ''}`}>
-        {loading && listings.length === 0 && [0, 1, 2].map((i) => <li key={i} className="h-24 animate-pulse bg-paper" aria-hidden="true" />)}
+        {loading && listings.length === 0 && [0, 1, 2].map((i) => <li key={i} aria-hidden="true"><RowSkeleton lines={3} /></li>)}
 
         {listings.map((l) => (
           <li key={l.id} className="p-4">

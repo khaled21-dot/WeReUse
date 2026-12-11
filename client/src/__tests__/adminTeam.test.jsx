@@ -96,6 +96,19 @@ describe('Admin messages', () => {
     expect(adminApi.teamUnread).toHaveBeenCalledTimes(1); // only for the admin
   });
 
+  it("links the other admin's photo and name to their marketplace profile", async () => {
+    const user = userEvent.setup();
+    const withProfile = { ...CHAT.with, profileId: 'p2' };
+    adminApi.teamChats.mockImplementation(() => ok({ chats: [{ ...CHAT, with: withProfile }], unread: 1 }));
+    adminApi.teamChat.mockImplementation(() => ok({ with: withProfile, chat: { ...CHAT, with: withProfile }, messages: MESSAGES, hasMore: false }));
+    renderApp('/admin/messages');
+    const aside = await screen.findByRole('complementary', { name: 'Admins' });
+    await user.click((await within(aside).findAllByRole('button'))[0]);
+    await screen.findByRole('log', { name: 'Messages with Rina Akter' });
+    const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/users/p2');
+    expect(links.length).toBeGreaterThanOrEqual(2); // header photo + name, and the photo next to their message
+  });
+
   it('lists my chats first, then the rest of the team; opening a chat marks it read', async () => {
     const user = userEvent.setup();
     renderApp('/admin/messages');

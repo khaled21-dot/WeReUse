@@ -12,6 +12,7 @@ import { parseApiError } from '../api/client';
 import { imageUrl, priceLabel } from '../utils/listings';
 import { previewText } from '../utils/chat';
 import { timeAgo } from '../utils/format';
+import { RowSkeleton } from '../components/Skeleton';
 
 /** The inbox: every chat I am part of, most recent first. */
 export default function Messages() {
@@ -87,7 +88,7 @@ export default function Messages() {
       )}
 
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" aria-label="Conversations">
-        {loading && [0, 1, 2].map((i) => <li key={i} className="h-20 animate-pulse bg-paper" aria-hidden="true" />)}
+        {loading && [0, 1, 2].map((i) => <li key={i} aria-hidden="true"><RowSkeleton round /></li>)}
 
         {conversations.map((c) => {
           const unread = c.unread > 0;

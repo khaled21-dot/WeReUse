@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Flag, Loader2 } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
 import ModerationPanel from '../components/ModerationPanel';
 import { Stars } from '../components/StarRating';
@@ -11,6 +10,7 @@ import { adminApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { REPORT_REASON_LABELS, REPORT_STATUS } from '../utils/support';
+import { ListSkeleton } from '../components/Skeleton';
 
 const TABS = [
   { key: 'open', label: 'Open' },
@@ -198,9 +198,7 @@ export default function AdminReports() {
         </Alert>
       )}
       {loading && !data && (
-        <div className="flex justify-center py-12">
-          <Spinner className="h-7 w-7 text-blue-600" label="Loading reports" />
-        </div>
+        <ListSkeleton rows={4} label="Loading reports" />
       )}
       {data && data.reports.length === 0 && <p className="mt-4 rounded-xl border border-line bg-surface p-8 text-center text-ink-faint">No reports here.</p>}
       {data && data.reports.length > 0 && (

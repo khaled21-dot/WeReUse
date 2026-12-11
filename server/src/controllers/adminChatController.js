@@ -12,6 +12,8 @@
  */
 const mongoose = require('mongoose');
 const Admin = require('../models/Admin');
+const User = require('../models/User');
+const { staffAccountFor } = require('../utils/staffAccount');
 const AdminChat = require('../models/AdminChat');
 const AdminChatMessage = require('../models/AdminChatMessage');
 const AppError = require('../utils/AppError');
@@ -23,17 +25,41 @@ const PERSON_FIELDS = 'name email avatar adminBadge status';
 const preview = (text) => String(text).replace(/\s+/g, ' ').trim().slice(0, 140);
 const mapGet = (m, key) => (m instanceof Map ? m.get(key) : m && m[key]);
 
-const presentAdmin = (a) => ({ id: String(a._id), name: a.name, email: a.email, avatar: a.avatar || null, adminBadge: a.adminBadge || null, status: a.status });
+// profileId: the admin's marketplace profile (/users/:id), opened by clicking their photo or name
+const presentAdmin = (a, profileId = null) => ({
+  id: String(a._id),
+  name: a.name,
+  email: a.email,
+  avatar: a.avatar || null,
+  adminBadge: a.adminBadge || null,
+  status: a.status,
+  profileId,
+});
+
+/** adminId -> the id of their marketplace profile (made the first time it is needed, as everywhere else) */
+async function profileIdsFor(admins) {
+  const list = admins.filter((a) => a && a.name);
+  const ids = new Map(
+    (await User.find({ staffOf: { $in: list.map((a) => a._id) } }).select('staffOf').lean()).map((u) => [String(u.staffOf), String(u._id)])
+  );
+  for (const a of list) {
+    if (ids.has(String(a._id))) continue;
+    const staff = await staffAccountFor(a);
+    if (staff) ids.set(String(a._id), String(staff._id));
+  }
+  return ids;
+}
+const profileIdFor = async (admin) => (await profileIdsFor([admin])).get(String(admin._id)) || null;
 
 const presentMessage = (m) => ({ id: String(m._id), from: String(m.from), text: m.text, createdAt: m.createdAt });
 
 /** One chat as seen by admin `me` */
-function presentChat(chat, me, other) {
+function presentChat(chat, me, other, profileId = null) {
   const meId = String(me);
   const otherId = String(other._id || other);
   return {
     id: String(chat._id),
-    with: other && other.name ? presentAdmin(other) : { id: otherId, name: 'Deleted admin', email: '', avatar: null, adminBadge: null, status: 'disabled' },
+    with: other && other.name ? presentAdmin(other, profileId) : { id: otherId, name: 'Deleted admin', email: '', avatar: null, adminBadge: null, status: 'disabled', profileId: null },
     lastMessage: chat.lastMessage && chat.lastMessage.at ? { text: chat.lastMessage.text, mine: String(chat.lastMessage.from) === meId, at: chat.lastMessage.at } : null,
     unread: Number(mapGet(chat.unread, meId)) || 0,
     theirReadAt: mapGet(chat.readAt, otherId) || null, // for "Seen"
@@ -65,7 +91,8 @@ exports.listChats = asyncHandler(async (req, res) => {
   const otherIds = chats.map((c) => c.members.find((m) => String(m) !== String(me)));
   const others = await Admin.find({ _id: { $in: otherIds } }).select(PERSON_FIELDS).lean();
   const byId = new Map(others.map((a) => [String(a._id), a]));
-  const list = chats.map((c, i) => presentChat(c, me, byId.get(String(otherIds[i])) || otherIds[i]));
+  const profiles = await profileIdsFor(others);
+  const list = chats.map((c, i) => presentChat(c, me, byId.get(String(otherIds[i])) || otherIds[i], profiles.get(String(otherIds[i])) || null));
   res.json({ success: true, data: { chats: list, unread: list.reduce((n, c) => n + c.unread, 0) } });
 });
 
@@ -76,7 +103,8 @@ exports.unreadCount = asyncHandler(async (req, res) => {
 exports.getChat = asyncHandler(async (req, res) => {
   const other = await loadOther(req);
   const chat = await AdminChat.findOne({ key: AdminChat.keyFor(req.user._id, other._id) }).lean();
-  if (!chat) return res.json({ success: true, data: { with: presentAdmin(other), chat: null, messages: [], hasMore: false } });
+  const profileId = await profileIdFor(other);
+  if (!chat) return res.json({ success: true, data: { with: presentAdmin(other, profileId), chat: null, messages: [], hasMore: false } });
 
   const { before, limit } = parse(supportMessagesQuerySchema, req.query);
   const filter = { chat: chat._id };
@@ -85,8 +113,8 @@ exports.getChat = asyncHandler(async (req, res) => {
   return res.json({
     success: true,
     data: {
-      with: presentAdmin(other),
-      chat: presentChat(chat, req.user._id, other),
+      with: presentAdmin(other, profileId),
+      chat: presentChat(chat, req.user._id, other, profileId),
       messages: rows.slice(0, limit).reverse().map(presentMessage),
       hasMore: rows.length > limit,
     },
@@ -121,7 +149,7 @@ exports.send = asyncHandler(async (req, res) => {
   emitToAdmin(otherId, 'adminchat:update', { unread: await unreadTotal(otherId) });
   emitToAdmin(me, 'adminchat:message', { withId: otherId, message: out }); // my other tabs
 
-  res.status(201).json({ success: true, data: { chat: presentChat(chat, me, other), message: out } });
+  res.status(201).json({ success: true, data: { chat: presentChat(chat, me, other, await profileIdFor(other)), message: out } });
 });
 
 exports.markRead = asyncHandler(async (req, res) => {

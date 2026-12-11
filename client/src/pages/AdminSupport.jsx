@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Headset, Search } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
 import AvatarLink from '../components/chat/AvatarLink';
 import StatusBadge from '../components/StatusBadge';
@@ -13,6 +12,7 @@ import { adminApi } from '../api';
 import { parseApiError } from '../api/client';
 import { mergeMessages } from '../utils/chat';
 import { timeAgo } from '../utils/format';
+import { ChatSkeleton } from '../components/Skeleton';
 
 const TABS = [
   { key: 'open', label: 'Open' },
@@ -100,9 +100,7 @@ function ThreadPane({ id, onChanged: onChangedProp, onBack }) {
   if (error) return <Alert variant="error" className="m-4">{error}</Alert>;
   if (!thread) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner className="h-7 w-7 text-blue-600" label="Loading conversation" />
-      </div>
+      <ChatSkeleton className="flex-1 p-4" />
     );
   }
   const u = thread.user;

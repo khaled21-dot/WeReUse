@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CheckCheck, Loader2, MessagesSquare, Search, Send } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
+import AvatarLink from '../components/chat/AvatarLink';
 import AdminBadge from '../components/AdminBadge';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime, useRealtimeEvent } from '../context/RealtimeContext';
@@ -11,6 +11,7 @@ import { adminApi } from '../api';
 import { parseApiError } from '../api/client';
 import { clock, dayLabel, mergeMessages, sameDay } from '../utils/chat';
 import { timeAgo } from '../utils/format';
+import { ChatSkeleton } from '../components/Skeleton';
 
 const MAX = 2000;
 
@@ -79,7 +80,11 @@ function ChatView({ me, person, messages, hasMore, loadingOlder, onLoadOlder, on
             <div key={m.id}>
               {newDay && <p className="my-2 text-center text-xs font-semibold text-ink-faint">{dayLabel(m.createdAt)}</p>}
               <div className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''} ${first && i > 0 ? 'pt-1.5' : ''}`}>
-                <Avatar name={mine ? me.name : person.name} src={mine ? me.avatar : person.avatar} size="sm" tone="gold" />
+                {!mine && person.profileId ? (
+                  <AvatarLink to={`/users/${person.profileId}`} name={person.name} src={person.avatar} size="sm" tone="gold" />
+                ) : (
+                  <Avatar name={mine ? me.name : person.name} src={mine ? me.avatar : person.avatar} size="sm" tone="gold" />
+                )}
                 <div className="min-w-0 max-w-[80%]">
                   {first && <p className={`mb-0.5 px-1 text-xs font-semibold text-ink-soft ${mine ? 'text-right' : ''}`}>{name}</p>}
                   <div className={`rounded-2xl px-3.5 py-2 ${mine ? 'rounded-br-md bg-blue-600 text-white' : 'rounded-bl-md border border-line bg-surface'}`}>
@@ -205,9 +210,7 @@ function ChatPane({ withId, me, onChanged: onChangedProp, onBack }) {
   if (error) return <Alert variant="error" className="m-4">{error}</Alert>;
   if (!person) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner className="h-7 w-7 text-blue-600" label="Loading conversation" />
-      </div>
+      <ChatSkeleton className="flex-1 p-4" />
     );
   }
   return (
@@ -216,10 +219,21 @@ function ChatPane({ withId, me, onChanged: onChangedProp, onBack }) {
         <button type="button" onClick={onBack} className="rounded-lg p-1.5 text-ink-soft hover:bg-paper lg:hidden" aria-label="Back to the list">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <Avatar name={person.name} src={person.avatar} tone="gold" />
+        {/* the photo and the name open the admin's profile, as in student chats */}
+        {person.profileId ? (
+          <AvatarLink to={`/users/${person.profileId}`} name={person.name} src={person.avatar} tone="gold" />
+        ) : (
+          <Avatar name={person.name} src={person.avatar} tone="gold" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
-            <span className="truncate">{person.name}</span>
+            {person.profileId ? (
+              <Link to={`/users/${person.profileId}`} className="truncate hover:text-blue-700 hover:underline">
+                {person.name}
+              </Link>
+            ) : (
+              <span className="truncate">{person.name}</span>
+            )}
             <AdminBadge badge={person.adminBadge} size="sm" />
           </p>
           <p className="truncate text-[13px] text-ink-faint">{person.email}</p>

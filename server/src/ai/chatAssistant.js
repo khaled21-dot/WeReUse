@@ -184,7 +184,6 @@ const SYNONYMS = [
   ['shoe', 'shoes', 'sneaker', 'sneakers'],
   ['shirt', 'tshirt', 't-shirt', 'tee'],
   ['tv', 'television', 'monitor'],
-  ['calculator', 'calc'],
   ['mattress', 'bed'],
   ['lamp', 'light'],
   ['tab', 'tablet', 'ipad'],

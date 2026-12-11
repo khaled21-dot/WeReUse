@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ImageOff, Loader2, MapPin, MessageCircle, ShoppingBag, Store } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
 import PickupLocations from '../components/PickupLocations';
 import { StarInput, Stars } from '../components/StarRating';
@@ -14,6 +13,7 @@ import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { imageUrl } from '../utils/listings';
 import { formatTaka } from '../utils/payments';
+import { ListSkeleton } from '../components/Skeleton';
 
 const TABS = [
   { key: 'buying', label: 'Purchases', icon: ShoppingBag },
@@ -222,9 +222,7 @@ export default function Orders() {
 
       <section className="mt-6" aria-live="polite">
         {state === 'loading' && (
-          <div className="flex justify-center py-12">
-            <Spinner className="h-7 w-7 text-blue-600" label="Loading orders" />
-          </div>
+          <ListSkeleton rows={3} lines={3} label="Loading orders" />
         )}
         {state === 'error' && (
           <Alert variant="error">

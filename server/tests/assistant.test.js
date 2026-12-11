@@ -24,6 +24,8 @@ const connectDB = require('../src/config/db');
 const User = require('../src/models/User');
 const Category = require('../src/models/Category');
 const Listing = require('../src/models/Listing');
+const AssistantMessage = require('../src/models/AssistantMessage');
+const { deleteStudentCompletely } = require('../src/utils/accountCleanup');
 const { lastCodeFor } = require('../src/utils/mailer');
 const { understand, parsePrice, browseLink } = require('../src/ai/chatAssistant');
 const { jpg } = require('./images');
@@ -138,7 +140,7 @@ before(async () => {
   await connectDB();
   assert.ok(mongoose.connection.name.endsWith('_test'), 'Refusing to run tests on a non-test database');
   await mongoose.connection.dropDatabase();
-  await Promise.all([User.init(), Category.init(), Listing.init()]);
+  await Promise.all([User.init(), Category.init(), Listing.init(), AssistantMessage.init()]);
 
   electronics = (await Category.create({ name: 'Electronics', isActive: true }))._id;
   books = (await Category.create({ name: 'Books', isActive: true }))._id;
@@ -189,7 +191,7 @@ describe('POST /api/ai/assistant', () => {
     assert.ok(!titles.includes('Gaming laptop') && !titles.includes('Lenovo laptop'));
 
     const calc = (await ask(buyer.agent, 'calculator for engineering')).body.data.listings;
-    assert.equal(calc[0].title, 'Casio fx-991ES calculator');
+    assert.deepEqual(calc.map((l) => l.title), ['Casio fx-991ES calculator'], 'not the Calculus textbook');
   });
 
   it('filters by type and category ("free books")', async () => {
@@ -238,5 +240,90 @@ describe('POST /api/ai/assistant', () => {
     } finally {
       await User.updateOne({ _id: seller.id }, { $set: { status: 'active' } });
     }
+  });
+});
+
+describe('chat history (kept 7 days, then deleted automatically)', () => {
+  let alice;
+  let bob;
+  const history = async (agent) => {
+    const res = await agent.get('/api/ai/assistant/history');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return res.body.data;
+  };
+
+  before(async () => {
+    alice = await makeStudent('alice', 10);
+    bob = await makeStudent('bob', 11);
+  });
+
+  it('needs a login', async () => {
+    assert.equal((await request(app).get('/api/ai/assistant/history')).status, 401);
+    assert.equal((await request(app).delete('/api/ai/assistant/history')).status, 401);
+  });
+
+  it('saves every question and answer, oldest first, with the items found', async () => {
+    assert.deepEqual((await history(alice.agent)).messages, []);
+    await ask(alice.agent, 'calculator for engineering');
+    await ask(alice.agent, 'How do I get verified?');
+
+    const d = await history(alice.agent);
+    assert.equal(d.keepDays, 7);
+    assert.deepEqual(
+      d.messages.map((m) => [m.from, m.text.slice(0, 20)]),
+      [
+        ['me', 'calculator for engin'],
+        ['ai', d.messages[1].text.slice(0, 20)],
+        ['me', 'How do I get verifie'],
+        ['ai', d.messages[3].text.slice(0, 20)],
+      ]
+    );
+    assert.equal(d.messages[1].listings[0].title, 'Casio fx-991ES calculator');
+    assert.equal(d.messages[3].kind, 'help');
+    assert.equal(d.messages[3].links[0].to, '/dashboard');
+    assert.ok(d.messages.every((m) => m.id && m.createdAt));
+  });
+
+  it('is private: each account sees only its own chat (there is no id to change in the address)', async () => {
+    await ask(bob.agent, 'laptop');
+    const bobs = (await history(bob.agent)).messages;
+    assert.deepEqual(bobs.map((m) => m.text).filter((t) => t === 'laptop'), ['laptop']);
+    assert.ok(!bobs.some((m) => /calculator|verified/.test(m.text)));
+    assert.ok(!(await history(alice.agent)).messages.some((m) => m.text === 'laptop'));
+  });
+
+  it('never shows an item from an old answer that was sold or hidden since', async () => {
+    const casio = await Listing.findOne({ title: 'Casio fx-991ES calculator' });
+    await Listing.updateOne({ _id: casio._id }, { $set: { status: 'closed' } });
+    try {
+      const answer = (await history(alice.agent)).messages[1];
+      assert.deepEqual(answer.listings, []);
+      assert.equal(answer.gone, 1);
+    } finally {
+      await Listing.updateOne({ _id: casio._id }, { $set: { status: 'available' } });
+    }
+  });
+
+  it('older than 7 days: not shown, and MongoDB deletes it by itself (TTL index)', async () => {
+    const eightDays = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await AssistantMessage.collection.insertOne({ owner: new mongoose.Types.ObjectId(alice.id), from: 'me', text: 'an old question', createdAt: eightDays });
+    assert.ok(!(await history(alice.agent)).messages.some((m) => m.text === 'an old question'));
+
+    const ttl = (await AssistantMessage.collection.indexes()).find((i) => i.expireAfterSeconds !== undefined);
+    assert.deepEqual(ttl.key, { createdAt: 1 });
+    assert.equal(ttl.expireAfterSeconds, 7 * 24 * 60 * 60);
+  });
+
+  it('"Clear chat" deletes only my own chat', async () => {
+    const res = await alice.agent.delete('/api/ai/assistant/history');
+    assert.equal(res.status, 200);
+    assert.deepEqual((await history(alice.agent)).messages, []);
+    assert.ok((await history(bob.agent)).messages.length > 0, "Bob's chat is untouched");
+  });
+
+  it('is deleted with the account', async () => {
+    assert.ok((await AssistantMessage.countDocuments({ owner: bob.id })) > 0);
+    await deleteStudentCompletely(bob.id);
+    assert.equal(await AssistantMessage.countDocuments({ owner: bob.id }), 0);
   });
 });

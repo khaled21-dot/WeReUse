@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CheckCheck, ImageOff, Loader2, Lock, MapPin, Send, ShieldCheck, Tag, UserRound, Wallet, WifiOff } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import AvatarLink from '../components/chat/AvatarLink';
 import OfferCard from '../components/chat/OfferCard';
 import OfferForm from '../components/chat/OfferForm';
@@ -22,6 +21,7 @@ import { chatApi, listingApi } from '../api';
 import { parseApiError } from '../api/client';
 import { clock, dayLabel, mergeMessages, sameDay } from '../utils/chat';
 import { imageUrl, priceLabel } from '../utils/listings';
+import { ChatSkeleton } from '../components/Skeleton';
 
 const MAX_LENGTH = 1000;
 const REFRESH_CODES = ['LISTING_CLOSED', 'LISTING_DELETED', 'DEAL_AGREED', 'OFFER_NOT_PENDING', 'RECIPIENT_KEY_CHANGED'];
@@ -324,9 +324,7 @@ export default function Conversation() {
   // ---------- screens ----------
   if (state === 'loading') {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner className="h-8 w-8 text-blue-600" label="Loading conversation" />
-      </div>
+      <ChatSkeleton />
     );
   }
 

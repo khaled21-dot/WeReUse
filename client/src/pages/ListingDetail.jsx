@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, ExternalLink, EyeOff, Flag, ImageOff, Loader2, MapPin, MessageCircle, Pencil, ShoppingBag, Star, Trash2, UserRound } from 'lucide-react';
 import { hasSpot, mapLinkFor } from '../utils/map';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { chatApi, listingApi, ratingApi } from '../api';
@@ -47,6 +46,7 @@ function SellerActions({ seller, isMine }) {
   );
 }
 import { Stars } from '../components/StarRating';
+import { ListingDetailSkeleton } from '../components/Skeleton';
 
 // The seller's latest reviews (from buyers who paid with the demo wallet)
 function SellerReviews({ sellerId }) {
@@ -226,9 +226,7 @@ export default function ListingDetail() {
 
   if (state === 'loading') {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner className="h-8 w-8 text-blue-600" label="Loading item" />
-      </div>
+      <ListingDetailSkeleton />
     );
   }
 

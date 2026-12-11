@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, Gift, ShieldCheck, Wallet as WalletIcon } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import { useRealtimeEvent } from '../context/RealtimeContext';
 import { walletApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { TX_LABELS, formatTaka, signedTaka } from '../utils/payments';
+import { WalletSkeleton } from '../components/Skeleton';
 
 const TX_ICON = { welcome: Gift, admin_credit: ArrowDownLeft, sale: ArrowDownLeft, admin_debit: ArrowUpRight, purchase: ArrowUpRight };
 
@@ -36,9 +36,7 @@ export default function Wallet() {
 
   if (state === 'loading') {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner className="h-8 w-8 text-blue-600" label="Loading your wallet" />
-      </div>
+      <WalletSkeleton />
     );
   }
 

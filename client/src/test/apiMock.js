@@ -41,6 +41,8 @@ export const profileApi = {
   confirmEmailChange: vi.fn(),
   resendEmailChange: vi.fn(),
   cancelEmailChange: vi.fn(),
+  uploadAvatar: vi.fn(),
+  removeAvatar: vi.fn(),
 };
 export const notificationApi = { list: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn() };
 export const categoryApi = { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), listActive: vi.fn() };
@@ -51,7 +53,7 @@ export const orderApi = { checkout: vi.fn(), create: vi.fn(), list: vi.fn(), rat
 export const ratingApi = { forSeller: vi.fn() };
 export const pickupApi = { list: vi.fn(), add: vi.fn(), remove: vi.fn() };
 export const complaintApi = { create: vi.fn(), mine: vi.fn() };
-export const aiApi = { checkListing: vi.fn(), estimate: vi.fn(), model: vi.fn(), retrain: vi.fn(), ask: vi.fn() };
+export const aiApi = { checkListing: vi.fn(), estimate: vi.fn(), model: vi.fn(), retrain: vi.fn(), ask: vi.fn(), history: vi.fn(), clearHistory: vi.fn() };
 export const userApi = { profile: vi.fn(), rate: vi.fn(), removeRating: vi.fn(), report: vi.fn(), myReports: vi.fn() };
 export const e2eeApi = { myKeys: vi.fn(), createKey: vi.fn(), publicKeys: vi.fn(), userKey: vi.fn() };
 export const supportApi = { get: vi.fn(), unreadCount: vi.fn(), send: vi.fn(), markRead: vi.fn() };
@@ -81,6 +83,8 @@ export function resetApiMocks() {
   adminApi.teamUnread.mockImplementation(() => ok({ count: 0 }));
   siteApi.get.mockImplementation(() => ok({ about: 'About WeReUse', vision: '', contact: {} })); // the footer loads it
   pickupApi.list.mockImplementation(() => ok({ pickupLocations: [] }));
+  aiApi.history.mockImplementation(() => ok({ messages: [], keepDays: 7 })); // the assistant's saved chat
+  aiApi.clearHistory.mockImplementation(() => ok({ deleted: 0 }));
   // the Listings page (the home page after login) loads both on open
   categoryApi.listActive.mockImplementation(() => ok({ categories: [] }));
   listingApi.list.mockImplementation(() => ok({ listings: [], pagination: { page: 1, pages: 1, total: 0 } }));

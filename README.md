@@ -33,7 +33,7 @@ WeReUse AI Assistant trains itself on the first server start (under a second); `
 | Registration | Name, email, password, **university registration number (required)**, optional department/batch, **ID card photo (required)** | FR1 |
 | **E-mail verification** | Registration is two steps: the form, then a **6-digit code e-mailed** to the address. The account is created only after the code is entered. Codes expire (10 min), lock after 5 wrong tries, and can be resent once a minute | new |
 | **One account per registration number** | `241-35-032`, `24135032` and `241/35/032` count as the SAME number. Checked against students and admins when registering, re-submitting, creating or promoting an admin, and enforced by a unique database index | new |
-| **Profile editing** | Verified students and admins can change their name, department/batch (students), phone (admins), e-mail (confirmed with a code sent to the new address) and password. **The registration number and ID card photo cannot be changed** - the server refuses it | new |
+| **Profile editing** | Verified students and admins can change their name, department/batch (students), phone (admins), e-mail (confirmed with a code sent to the new address) and password. A new profile photo is cropped in a **round guide** first (drag, zoom, turn) and saved as a 512 px square. **The registration number and ID card photo cannot be changed** - the server refuses it | new |
 | Pending state | New accounts are `pending`; they can log in and see their status, but protected features stay locked (`requireVerified` middleware) | FR2 |
 | Admin queue | Filter by status, search, pagination, view the ID card, **approve** or **reject with a reason** | FR3 |
 | Notifications | The student is notified in-app (bell icon, toast, and the dashboard updates by itself). Admins do not receive in-app notifications | FR4 |
@@ -55,7 +55,8 @@ WeReUse AI Assistant trains itself on the first server start (under a second); `
 
 | Area | What it does |
 |---|---|
-| **Post an item** | Verified students post items to **sell** (with a price), **exchange** or **donate**, with a category, condition, time used and 1-5 photos (`/listings/new`) |
+| **Loading screens** | While a page loads it shows grey **skeleton** shapes laid out like the page that is coming (item cards, the item page, profiles, chats, wallet, orders, lists, the session check) instead of a spinner, so nothing jumps when the content arrives (`client/src/components/Skeleton.jsx`) |
+| **Post an item** | Verified students post items to **sell** (with a price), **exchange** or **donate**, with a category, condition, time used and 1-5 photos (`/listings/new`). Each photo opens a **crop dialog** first (drag, zoom, turn, shape 4:3 / square / 3:4 / 16:9, or add it as it is); an added photo can be cropped again with its Crop button. Cropping happens in the browser (`react-easy-crop` + canvas), so only the cropped JPEG is uploaded |
 | **Browse & search** | `/listings`: search, filter by category, condition, type and price, sort by newest or price. Items of disabled categories and blocked students are hidden |
 | **My listings** | `/listings/mine`: edit, close, re-open or delete your items |
 
@@ -83,7 +84,7 @@ API: `POST /api/complaints`, `GET /api/complaints/mine`, admin: `GET /api/admin/
 
 | Area | What it does |
 |---|---|
-| **Public profiles** | `/users/:id`: name, photo, department, member since, star rating, items on offer and reviews. Click a student's name anywhere (item page, chat, reviews) to open it. Blocked or removed students are hidden from other students |
+| **Public profiles** | `/users/:id`: name, photo, department, member since, star rating, items on offer and reviews. Click a student's name anywhere (item page, chat, reviews) to open it. Click their profile photo to see it full size (Esc or a click outside closes it). Blocked or removed students are hidden from other students |
 | **Rate a student** | On another student's profile: 1-5 stars and an optional comment. One rating per student, which can be changed or removed. The average and count appear on the profile and next to the student's items, with the latest reviews |
 | **Report a student** | "Report user" on a profile (also "Report seller" on an item page): a reason and what happened. Only admins see it; one open report per pair. Students see their reports and the admins' answers on the Help page |
 | **Admin report box** | `/admin/reports`: reports by status, who reported whom, and how often that student has been reported in total. Admins dismiss or mark reports handled, with a note to the reporter |
@@ -120,10 +121,10 @@ WeReUse has its own AI model for prices (`server/src/ai/`). It is written from s
 | **Accuracy** | On 2,400 items it never saw: R² 0.977 (log price), average error ~22%, ~66% of prices inside the suggested fair range. 11 real-world price checks are part of the tests (e.g. like-new Redmi Note 15 5G after 5 months ≈ ৳20-30k, iPhone 15 used 18 months ≈ ৳36-58k). Unknown items or model numbers get *medium* / *low* confidence and a wider range. `npm run ai:train` prints the numbers |
 | **Buyers** | Every item for sale shows a **WeReUse AI Assistant price check**: fair range, typical price, a verdict (*Great deal / Fair price / Above the usual price / Unusually cheap*), why (the effect of condition and use, the most similar items it learned from, and any words it does not know yet) and an **Offer ৳X** button that opens the chat with the offer filled in. The same card appears in the chat |
 | **Sellers** | "Ask WeReUse AI Assistant for a fair price" in the post / edit form, with buttons to use the typical or upper price |
-| **Assistant chat** | A round **WeReUse AI Assistant** button above the "+" (bottom right, for everyone who is logged in) opens a chat. Describe an item ("a used laptop under 30k for coding", "free books", "like new headphones between 1k and 3k") and it finds the best-matching available items: keywords with common synonyms (laptop = notebook, phone = mobile…), price limits, free / exchange, condition, category and "cheapest first". It shows up to 6 items and a "See all results" link to the browse page. The chat can be made bigger (expand button in its header, remembered), and the message box grows with longer text. It also answers questions about WeReUse (verification, selling, paying, pickup, chats and offers, reporting, password, safety…) with a link to the right page. It only shows what the browse page would show (`server/src/ai/chatAssistant.js`) |
+| **Assistant chat** | A round **WeReUse AI Assistant** button above the "+" (bottom right, for everyone who is logged in) opens a chat. Its mark turns half a circle on hover, like the "+" turns. Describe an item ("a used laptop under 30k for coding", "free books", "like new headphones between 1k and 3k") and it finds the best-matching available items: keywords with common synonyms (laptop = notebook, phone = mobile…), price limits, free / exchange, condition, category and "cheapest first". It shows up to 6 items and a "See all results" link to the browse page. Each account's chat is **saved for 7 days** (collection `assistantmessages`, a MongoDB TTL index deletes every message 7 days after it was written), so it is still there after a reload or on another device; old answers show only items that are still on offer. "Clear chat" deletes it at once, and it is deleted with the account. It also answers questions about WeReUse (verification, selling, paying, pickup, chats and offers, reporting, password, safety…) with a link to the right page. It only shows what the browse page would show (`server/src/ai/chatAssistant.js`) |
 | **Admins** | `/admin/ai`: accuracy, what it was trained on, **Retrain now**, and a "try it" form. The model also retrains every 6 hours when new sales happened, and is saved to `storage/ai/price-model.json` |
 
-API: `GET /api/ai/listings/:id/price-check`, `POST /api/ai/price-estimate`, `POST /api/ai/assistant`, admin: `GET /api/ai/model`, `POST /api/ai/model/retrain`.
+API: `GET /api/ai/listings/:id/price-check`, `POST /api/ai/price-estimate`, `POST /api/ai/assistant`, `GET|DELETE /api/ai/assistant/history`, admin: `GET /api/ai/model`, `POST /api/ai/model/retrain`.
 
 ## 9. Pickup map (Leaflet + OpenStreetMap, Bangladesh)
 
@@ -160,7 +161,8 @@ Admins can sell, exchange, donate, buy, chat and use the demo wallet. Each admin
 **marketplace account** (in `users`, `staffOf` = the admin), created automatically. Listings, chats and
 orders point at it, so every marketplace rule works unchanged. It shows a gold "Admin" pin and badge.
 It is not counted as a student, cannot be logged in to or blocked, and its notifications appear on the
-admin's bell. `GET /api/auth/me` returns `marketplaceId` for this.
+admin's bell. `GET /api/auth/me` returns `marketplaceId` for this. In **Admin messages**, the other admin's
+photo and name (header and next to their messages) open this marketplace profile (`profileId` in the chat API).
 
 ## 12. Forgot password
 

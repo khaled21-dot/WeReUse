@@ -7,6 +7,7 @@ import Avatar from '../components/chat/Avatar';
 import EmailCodeForm from '../components/EmailCodeForm';
 import PasswordField from '../components/PasswordField';
 import PasswordStrength from '../components/PasswordStrength';
+import PhotoCropDialog from '../components/PhotoCropDialog';
 import PrivateImage from '../components/PrivateImage';
 import TextField from '../components/TextField';
 import DepartmentSelect from '../components/DepartmentSelect';
@@ -94,30 +95,7 @@ function Card({ title, id, children }) {
 }
 
 const PHOTO_MAX_MB = 5;
-const PHOTO_SIZE = 512; // the photo is cropped to a square of this many pixels before uploading
-
-/**
- * Crops the chosen image to a centred square and shrinks it, so every avatar is small and looks the same
- * everywhere. Browsers apply the phone's EXIF rotation when drawing, so sideways photos come out upright.
- * Falls back to the original file if the browser cannot do it.
- */
-async function squarePhoto(file) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const side = Math.min(bitmap.width, bitmap.height);
-    const out = Math.min(PHOTO_SIZE, side);
-    const canvas = document.createElement('canvas');
-    canvas.width = out;
-    canvas.height = out;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out);
-    bitmap.close?.();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-    return blob ? new File([blob], 'avatar.jpg', { type: 'image/jpeg' }) : file;
-  } catch {
-    return file;
-  }
-}
+const PHOTO_SIZE = 512; // the student crops the photo to a square, saved at most this many pixels wide
 
 /** Profile photo: upload, change or remove it. It is the avatar shown in the navbar, chats and listings. */
 function PhotoCard({ user }) {
@@ -127,10 +105,11 @@ function PhotoCard({ user }) {
   const [preview, setPreview] = useState(null); // blob: URL while uploading
   const [busy, setBusy] = useState(''); // '' | 'upload' | 'remove'
   const [error, setError] = useState('');
+  const [picked, setPicked] = useState(null); // the chosen file, open in the crop dialog
 
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
-  const choose = async (e) => {
+  const choose = (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = ''; // choosing the same file again should work too
     if (!file) return;
@@ -143,9 +122,12 @@ function PhotoCard({ user }) {
       setError(`The photo must be smaller than ${PHOTO_MAX_MB} MB.`);
       return;
     }
+    setPicked(file);
+  };
 
+  const upload = async (ready) => {
+    setPicked(null);
     setBusy('upload');
-    const ready = await squarePhoto(file);
     setPreview(URL.createObjectURL(ready));
     try {
       const res = await profileApi.uploadAvatar(ready);
@@ -176,6 +158,17 @@ function PhotoCard({ user }) {
 
   return (
     <Card title="Profile photo" id="photo-title">
+      {picked && (
+        <PhotoCropDialog
+          file={picked}
+          round
+          maxSize={PHOTO_SIZE}
+          title="Crop your profile photo"
+          doneLabel="Save photo"
+          onDone={upload}
+          onCancel={() => setPicked(null)}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-5">
         <div className="relative">
           <Avatar name={user.name} src={preview || user.avatar} size="xl" tone="dark" />

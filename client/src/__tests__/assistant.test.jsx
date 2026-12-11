@@ -141,4 +141,55 @@ describe('the floating WeReUse AI Assistant', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'WeReUse AI Assistant' })).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: ASK })).toHaveFocus();
   });
+
+  it('shows the saved chat of the last days (loaded once), with date lines and the 7-day note', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    aiApi.history.mockImplementation(() =>
+      ok({
+        keepDays: 7,
+        messages: [
+          { id: 'm1', from: 'me', text: 'a laptop under 30k', createdAt: yesterday },
+          { id: 'm2', from: 'ai', kind: 'search', text: 'I found 2 items for "laptop".', listings: [laptop], gone: 1, total: 2, browseLink: '/listings?search=laptop', links: [], createdAt: yesterday },
+        ],
+      })
+    );
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    expect(await within(panel).findByText('a laptop under 30k')).toBeInTheDocument();
+    expect(within(panel).getByText('Yesterday')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: /Dell Inspiron laptop/ })).toHaveAttribute('href', '/listings/l1');
+    expect(within(panel).getByText(/1 item from this answer is no longer available/)).toBeInTheDocument();
+    expect(within(panel).getByText(/kept for 7 days, then deleted automatically/)).toBeInTheDocument();
+    // the example questions are only for an empty chat
+    expect(within(panel).queryByRole('button', { name: 'Free books' })).not.toBeInTheDocument();
+
+    // closing and opening again does not load it a second time
+    await user.click(within(panel).getByRole('button', { name: 'Close the assistant' }));
+    await openAssistant(user);
+    expect(aiApi.history).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Clear chat" asks first, then deletes the saved chat', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    aiApi.history.mockImplementation(() => ok({ keepDays: 7, messages: [{ id: 'm1', from: 'me', text: 'old question', createdAt: new Date().toISOString() }] }));
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const panel = await openAssistant(user);
+    expect(await within(panel).findByText('old question')).toBeInTheDocument();
+    expect(within(panel).getByText('Today')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Clear chat' }));
+    const confirm = within(panel).getByRole('alertdialog', { name: 'Clear chat' });
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(aiApi.clearHistory).not.toHaveBeenCalled();
+    expect(within(panel).getByText('old question')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Clear chat' }));
+    await user.click(within(within(panel).getByRole('alertdialog', { name: 'Clear chat' })).getByRole('button', { name: 'Delete' }));
+    expect(aiApi.clearHistory).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(within(panel).queryByText('old question')).not.toBeInTheDocument());
+    expect(within(panel).getByRole('button', { name: 'Free books' })).toBeInTheDocument();
+  });
 });

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, MessageSquareWarning, Send, ShieldAlert } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Link } from 'react-router-dom';
@@ -10,6 +9,7 @@ import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { formatTaka } from '../utils/payments';
 import { COMPLAINT_CATEGORIES, COMPLAINT_CATEGORY_LABELS, COMPLAINT_STATUS, REPORT_REASON_LABELS, REPORT_STATUS, validateComplaint } from '../utils/support';
+import { ListSkeleton } from '../components/Skeleton';
 
 const EMPTY = { category: '', subject: '', description: '', orderId: '' };
 
@@ -182,9 +182,7 @@ export default function Support() {
           </Alert>
         )}
         {!complaints && !listError && (
-          <div className="flex justify-center py-8">
-            <Spinner className="h-6 w-6 text-blue-600" label="Loading your complaints" />
-          </div>
+          <ListSkeleton rows={4} label="Loading your complaints" />
         )}
         {complaints && complaints.length === 0 && <p className="mt-3 rounded-xl border border-line bg-surface p-6 text-center text-ink-faint">You have not sent any complaints.</p>}
         {complaints && complaints.length > 0 && (

@@ -12,6 +12,7 @@ import { parseApiError } from '../api/client';
 import { formatDateTime } from '../utils/format';
 import { TX_LABELS, formatTaka, signedTaka } from '../utils/payments';
 import { ACCOUNT_STATUS } from '../utils/support';
+import { ListSkeleton } from '../components/Skeleton';
 
 const MAX_ADJUST = 1000000;
 
@@ -206,9 +207,7 @@ export default function AdminWallets() {
       )}
 
       {loading && !data && (
-        <div className="flex justify-center py-12">
-          <Spinner className="h-7 w-7 text-blue-600" label="Loading wallets" />
-        </div>
+        <ListSkeleton round rows={4} label="Loading wallets" />
       )}
 
       {data && (

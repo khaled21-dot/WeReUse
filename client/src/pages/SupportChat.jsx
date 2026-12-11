@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Headset, Info } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import { LogoMark } from '../components/Logo';
 import SupportThreadView, { SUPPORT_NAME } from '../components/support/SupportThreadView';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +9,7 @@ import { useRealtime, useRealtimeEvent } from '../context/RealtimeContext';
 import { supportApi } from '../api';
 import { parseApiError } from '../api/client';
 import { mergeMessages } from '../utils/chat';
+import { ChatSkeleton } from '../components/Skeleton';
 
 /** A student's conversation with the admin team */
 export default function SupportChat() {
@@ -111,9 +111,7 @@ export default function SupportChat() {
         </div>
 
         {state === 'loading' && (
-          <div className="flex flex-1 items-center justify-center">
-            <Spinner className="h-7 w-7 text-blue-600" label="Loading your support chat" />
-          </div>
+          <ChatSkeleton label="Loading your support chat" className="flex-1 p-4" />
         )}
         {state === 'error' && (
           <div className="p-4">

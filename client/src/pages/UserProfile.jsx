@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Flag, IdCard, Loader2, Package, ShieldAlert, ShoppingBag, Star } from 'lucide-react';
 import Alert from '../components/Alert';
-import Spinner from '../components/Spinner';
 import Avatar from '../components/chat/Avatar';
 import ListingCard from '../components/ListingCard';
 import ModerationPanel from '../components/ModerationPanel';
+import ProfilePhoto from '../components/ProfilePhoto';
 import ReportUserDialog from '../components/ReportUserDialog';
 import { StarInput, Stars } from '../components/StarRating';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +14,7 @@ import { userApi } from '../api';
 import { parseApiError } from '../api/client';
 import { formatDate, timeAgo } from '../utils/format';
 import { formatTaka } from '../utils/payments';
+import { ProfileSkeleton } from '../components/Skeleton';
 
 // "Rate this student": one rating per student, which can be changed or removed
 function RateCard({ person, myRating, onSaved }) {
@@ -144,9 +145,7 @@ export default function UserProfile() {
 
   if (state === 'loading') {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Spinner className="h-8 w-8 text-blue-600" label="Loading profile" />
-      </div>
+      <ProfileSkeleton />
     );
   }
   if (state !== 'ready') {
@@ -191,7 +190,7 @@ export default function UserProfile() {
         {/* who */}
         <section className="rounded-xl border border-line bg-surface p-5" aria-labelledby="profile-name">
           <div className="flex flex-wrap items-center gap-4">
-            <Avatar name={profile.name} src={profile.avatar} size="xl" className="!h-24 !w-24 !text-3xl ring-4 ring-blue-50" />
+            <ProfilePhoto name={profile.name} src={profile.avatar} size="xl" className="!h-24 !w-24 !text-3xl ring-4 ring-blue-50" />
             <div className="min-w-0 flex-1">
               <h1 id="profile-name" className="flex flex-wrap items-center gap-2 text-3xl font-bold">
                 {profile.name}
