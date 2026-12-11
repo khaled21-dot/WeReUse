@@ -124,7 +124,15 @@ export default function AssistantFab() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  const [clicked, setClicked] = useState(false); // the icon turns only after a click, not when the page loads
+  // the icon turns half a circle each time the chat opens or closes, always the same way round:
+  // open = 180°, closed again = 360° (back where it started). Nothing turns when the page loads.
+  const [turns, setTurns] = useState(0);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current === open) return; // the first render (and React's dev double-run) changes nothing
+    wasOpen.current = open;
+    setTurns((t) => t + 1);
+  }, [open]);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -422,10 +430,7 @@ export default function AssistantFab() {
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => {
-          setClicked(true);
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-label={open ? `Close ${AI_NAME}` : `Ask ${AI_NAME}`}
         title={AI_NAME}
         aria-expanded={open}
@@ -436,10 +441,10 @@ export default function AssistantFab() {
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
       >
         {/* the mark's ring spans about 19 of its 24 units: drawn at 64px it fills the 56px circle (about 51px) */}
-        {/* each click turns the icon half a circle as it changes (the mark ↔ the X); not on page load */}
-        <span key={open ? 'x' : 'mark'} className={`pointer-events-none flex items-center justify-center ${clicked ? 'animate-turn-half motion-reduce:animate-none' : ''}`}>
-          {open ? <X className="h-6 w-6 text-ink-soft" aria-hidden="true" /> : <ReUseAiMark className="h-16 w-16 max-w-none" />}
-        </span>
+        <ReUseAiMark
+          className="pointer-events-none h-16 w-16 max-w-none transition-transform duration-500 ease-out motion-reduce:transition-none"
+          style={{ transform: `rotate(${turns * 180}deg)` }}
+        />
       </button>
     </>
   );

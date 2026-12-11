@@ -4,10 +4,10 @@ import { useId } from 'react';
  * The WeReUse AI Assistant mark, drawn to match the WeReUse logo: the logo's blue and green recycling arrows in a ring,
  * with an AI "sparkle" in the middle (instead of the logo's people). Keeps its own colours in both themes.
  */
-export default function ReUseAiMark({ className = 'h-5 w-5', title }) {
+export default function ReUseAiMark({ className = 'h-5 w-5', title, style }) {
   const gradient = `reuse-ai-${useId().replace(/:/g, '')}`;
   return (
-    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : 'true'}>
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} style={style} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : 'true'}>
       <defs>
         <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#1E7FD8" />

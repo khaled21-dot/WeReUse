@@ -37,6 +37,21 @@ describe('the floating WeReUse AI Assistant', () => {
     expect(screen.queryByRole('button', { name: ASK })).not.toBeInTheDocument();
   });
 
+  it('keeps the AI icon when open; it turns 180° to open and another 180° to close (back to the start)', async () => {
+    authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
+    const user = userEvent.setup();
+    renderApp('/listings');
+    const button = await screen.findByRole('button', { name: ASK });
+    const icon = () => button.querySelector('svg');
+    expect(icon().style.transform).toBe('rotate(0deg)'); // nothing turns on page load
+    await user.click(button);
+    expect(button).toHaveAccessibleName(/Close/);
+    expect(icon().style.transform).toBe('rotate(180deg)'); // still the AI mark, not an X
+    expect(icon().querySelector('path[stroke="#1E7FD8"]')).toBeTruthy();
+    await user.click(button);
+    expect(icon().style.transform).toBe('rotate(360deg)'); // a full circle: looks exactly as before
+  });
+
   it('sits above the "+" for verified students, and is there for pending students too', async () => {
     authApi.me.mockImplementation(() => ok({ user: makeUser({ verificationStatus: 'verified' }) }));
     const { unmount } = renderApp('/listings');
