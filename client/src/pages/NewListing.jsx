@@ -11,6 +11,7 @@ import ListingPickupField from '../components/ListingPickupField';
 import { parseApiError } from '../api/client';
 import { CONDITION_OPTIONS, MAX_PHOTOS, TYPE_OPTIONS, UNIT_OPTIONS, buildListingFormData, imageUrl, validateListingForm } from '../utils/listings';
 import { FormSkeleton } from '../components/Skeleton';
+import { clearListingDraft, readListingDraft, saveListingDraft } from '../utils/listingDraft';
 
 const EMPTY = {
   title: '',
@@ -92,8 +93,10 @@ export default function NewListing() {
   const navigate = useNavigate();
   const summaryRef = useRef(null);
 
-  const [values, setValues] = useState(EMPTY);
-  const [photos, setPhotos] = useState([]);
+  // a new item: carry on with the form this account started earlier (kept until a reload or logout)
+  const draft = editing ? null : readListingDraft(user.id);
+  const [values, setValues] = useState(draft ? draft.values : EMPTY);
+  const [photos, setPhotos] = useState(draft ? draft.photos : []);
   const [errors, setErrors] = useState({});
   const [photoProblem, setPhotoProblem] = useState('');
   const [formError, setFormError] = useState('');
@@ -104,7 +107,7 @@ export default function NewListing() {
   const [loadError, setLoadError] = useState('');
   const [spots, setSpots] = useState(null); // my saved pickup locations (null = loading)
   const [spotsError, setSpotsError] = useState('');
-  const [pickupSpots, setPickupSpots] = useState(null); // ticked ids (null = not decided yet: tick all when loaded)
+  const [pickupSpots, setPickupSpots] = useState(draft ? draft.pickupSpots : null); // ticked ids (null = not decided yet: tick all when loaded)
 
   // editing: load the item and fill the form
   useEffect(() => {
@@ -151,6 +154,21 @@ export default function NewListing() {
     if (spots && loadState === 'ready') setPickupSpots((cur) => (cur === null ? spots.map((p) => p.id) : cur.filter((id) => spots.some((p) => p.id === id))));
   }, [spots, loadState]);
 
+  // remember what is typed (new items only), so leaving the page and coming back keeps it
+  useEffect(() => {
+    if (!editing) saveListingDraft(user.id, { values, photos, pickupSpots });
+  }, [editing, user.id, values, photos, pickupSpots]);
+  const hasDraft = !editing && (photos.length > 0 || Object.keys(EMPTY).some((k) => values[k] !== EMPTY[k]));
+  const startOver = () => {
+    clearListingDraft();
+    setValues(EMPTY);
+    setPhotos([]);
+    setPickupSpots(spots ? spots.map((p) => p.id) : null);
+    setErrors({});
+    setFormError('');
+    setPhotoProblem('');
+  };
+
   useEffect(() => {
     categoryApi
       .listActive()
@@ -188,6 +206,7 @@ export default function NewListing() {
       const res = editing
         ? await listingApi.update(id, buildListingFormData(values, photos, kept, chosenSpots))
         : await listingApi.create(buildListingFormData(values, photos, undefined, chosenSpots));
+      if (!editing) clearListingDraft(); // posted: the next "Post an item" starts empty
       toast.success(editing ? 'Your item was updated.' : 'Your item is now listed.');
       return navigate(`/listings/${res.data.data.listing.id}`);
     } catch (err) {
@@ -246,6 +265,14 @@ export default function NewListing() {
         <p className="mt-1 text-ink-soft">
           {editing ? 'Change anything below. Buyers see the new details right away.' : 'Describe it honestly and add clear photos. Other students can then find it.'}
         </p>
+        {hasDraft && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
+            <span>What you filled in is kept while you visit other pages, until you reload the page or log out.</span>
+            <button type="button" onClick={startOver} className="font-semibold underline hover:no-underline">
+              Start over
+            </button>
+          </p>
+        )}
       </header>
 
       {formError && (

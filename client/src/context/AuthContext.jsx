@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { authApi } from '../api';
 import { SESSION_EXPIRED_EVENT } from '../api/client';
 import { clearKeys } from '../crypto/keyStore';
+import { clearListingDraft } from '../utils/listingDraft';
 import { lastActivityAt, markActive, trackActivity } from '../utils/activity';
 
 const AuthContext = createContext(null);
@@ -195,6 +196,7 @@ export function AuthProvider({ children }) {
     setIdleSecondsLeft(null);
     announceAccount(null);
     clearKeys().catch(() => {}); // the unlocked chat keys do not stay on this device after logging out
+    clearListingDraft(); // an unfinished "Post an item" form is forgotten at logout
   }, []);
 
   const logout = useCallback(
