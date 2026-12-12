@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Loader2, Lock, X } from 'lucide-react';
+import { Loader2, Lock, RotateCcw, X } from 'lucide-react';
 import PriceHelper from '../components/ai/PriceHelper';
 import Alert from '../components/Alert';
 import PhotoPicker from '../components/PhotoPicker';
@@ -266,11 +266,8 @@ export default function NewListing() {
           {editing ? 'Change anything below. Buyers see the new details right away.' : 'Describe it honestly and add clear photos. Other students can then find it.'}
         </p>
         {hasDraft && (
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
-            <span>What you filled in is kept while you visit other pages, until you reload the page or log out.</span>
-            <button type="button" onClick={startOver} className="font-semibold underline hover:no-underline">
-              Start over
-            </button>
+          <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
+            What you filled in is kept while you visit other pages, until you reload the page or log out. &ldquo;Start over&rdquo; at the bottom empties the form.
           </p>
         )}
       </header>
@@ -435,6 +432,12 @@ export default function NewListing() {
           <Link to={editing ? `/listings/${id}` : '/listings'} className="btn btn-secondary">
             Cancel
           </Link>
+          {hasDraft && (
+            <button type="button" onClick={startOver} disabled={submitting} className="btn btn-ghost">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Start over
+            </button>
+          )}
         </div>
       </form>
     </div>
