@@ -17,6 +17,7 @@
     "ai:dataset": "node src/scripts/trainPriceModel.js dataset",
     "ai:train": "node src/scripts/trainPriceModel.js train",
     "admin:remove": "node src/scripts/removeAdmin.js",
+    "ai:rename-old-name": "node src/scripts/renameOldAiName.js",
     "autoverify:remove-university": "node src/scripts/removeUniversityCheck.js"
   },
   "dependencies": {

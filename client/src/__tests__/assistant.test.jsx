@@ -181,7 +181,7 @@ describe('the floating WeReUse AI Assistant', () => {
     expect(within(panel).queryByRole('button', { name: 'Free books' })).not.toBeInTheDocument();
 
     // closing and opening again does not load it a second time
-    await user.click(within(panel).getByRole('button', { name: 'Close the assistant' }));
+    await user.click(within(panel).getByRole('button', { name: 'Close the WeReUse AI Assistant chat' }));
     await openAssistant(user);
     expect(aiApi.history).toHaveBeenCalledTimes(1);
   });

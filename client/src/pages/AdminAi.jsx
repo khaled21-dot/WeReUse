@@ -188,7 +188,7 @@ export default function AdminAi() {
       <h1 className="text-3xl font-bold">
         <AiLabel className="text-3xl" />
       </h1>
-      <p className="mt-1 text-ink-soft">WeReUse's own price assistant. It suggests fair price ranges to buyers and sellers. No outside AI service is used.</p>
+      <p className="mt-1 text-ink-soft">WeReUse AI Assistant prices items. It suggests fair price ranges to buyers and sellers. No outside AI service is used.</p>
 
       {error && (
         <Alert variant="error" className="mt-5">

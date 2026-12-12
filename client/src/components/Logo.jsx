@@ -14,10 +14,10 @@ export function Wordmark({ className = 'text-xl' }) {
   );
 }
 
-export default function Logo({ size = 44, to = '/', className = '', textClass = 'text-2xl' }) {
+export default function Logo({ size = 44, to = '/', className = '', textClass = 'text-2xl', markClass = '' }) {
   return (
     <Link to={to} className={`inline-flex items-center gap-2.5 ${className}`} aria-label="WeReUse home">
-      <LogoMark size={size} />
+      <LogoMark size={size} className={markClass} />
       <Wordmark className={textClass} />
     </Link>
   );

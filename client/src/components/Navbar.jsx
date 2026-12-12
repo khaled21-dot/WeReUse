@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { homeFor } from '../utils/format';
+import { useMediaQuery, useOverlay, useScrollLock } from '../utils/overlay';
 import useSupportUnread from './support/useSupportUnread';
 import useAdminChatUnread from './adminChat/useAdminChatUnread';
 
@@ -109,11 +110,11 @@ function SupportLink({ className, to, underline = false }) {
 }
 
 /** A small menu that opens under its button; closes on a click outside, Escape or a page change */
-function useMenu() {
-  const [open, setOpen] = useState(false);
+function useMenu(name) {
+  const [open, setOpen] = useOverlay(name); // opening it closes any other pop-up (notifications, assistant…)
   const ref = useRef(null);
   const { pathname } = useLocation();
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [pathname, setOpen]);
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
@@ -124,7 +125,7 @@ function useMenu() {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
   return { open, setOpen, ref };
 }
 
@@ -139,7 +140,7 @@ const ADMIN_LINKS = [
 
 /** Desktop: the admin pages, in one menu (admins also get every marketplace link) */
 function AdminMenu() {
-  const { open, setOpen, ref } = useMenu();
+  const { open, setOpen, ref } = useMenu('admin-menu');
   const { pathname } = useLocation();
   const active = ADMIN_LINKS.some((l) => pathname.startsWith(l.to));
   return (
@@ -169,7 +170,7 @@ function AdminMenu() {
 
 /** Desktop: everything about "me" behind the avatar */
 function AccountMenu({ user, isAdmin, canPay, canEditProfile, onLogout }) {
-  const { open, setOpen, ref } = useMenu();
+  const { open, setOpen, ref } = useMenu('account-menu');
   return (
     <div ref={ref} className="relative">
       <button
@@ -239,9 +240,20 @@ export default function Navbar() {
   const toast = useToast();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOverlay('menu'); // the phone / tablet menu
+  const wide = useMediaQuery('(min-width: 1024px)'); // lg: the menu does not exist there
+  useScrollLock(open && !wide); // it covers the page below the bar: the page must not scroll under it
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [pathname, setOpen]);
+  useEffect(() => {
+    if (wide) setOpen(false);
+  }, [wide, setOpen]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, setOpen]);
 
   const handleLogout = async () => {
     try {
@@ -275,9 +287,10 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
       {/* the logo's blue-to-green loop, as a thin line */}
       <div className="h-[3px] bg-brand" aria-hidden="true" />
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Logo />
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-6">
+          {/* a little smaller on phones, so the icons beside it always fit (down to 320px wide screens) */}
+          <Logo textClass="text-xl sm:text-2xl" markClass="h-9 w-9 sm:h-11 sm:w-11" />
           {/* desktop: the main places */}
           {user && (
             <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Main">
@@ -292,14 +305,15 @@ export default function Navbar() {
         </div>
 
         {user ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             {canSell && (
               <Link to="/listings/new" className="btn btn-primary hidden !px-3.5 !py-2 text-sm lg:inline-flex">
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Sell an item
               </Link>
             )}
-            <ThemeToggle />
+            {/* phones: the theme switch is in the menu instead */}
+            <ThemeToggle className="hidden sm:inline-flex" />
             <MessagesIcon />
             {isAdmin && <AdminMessagesIcon />}
             <NotificationBell refreshKey={user.verificationStatus} />
@@ -318,13 +332,15 @@ export default function Navbar() {
             </button>
           </div>
         ) : (
-          <nav className="flex items-center gap-1" aria-label="Main">
+          <nav className="flex shrink-0 items-center gap-0.5 sm:gap-1" aria-label="Main">
             <ThemeToggle />
-            <NavLink to="/login" className={linkClass}>
+            <NavLink to="/login" className={(state) => `${linkClass(state)} max-sm:!px-2`}>
               Log in
             </NavLink>
-            <NavLink to="/register" className="btn btn-primary ml-1 !py-2 text-sm">
-              Create account
+            <NavLink to="/register" className="btn btn-primary ml-1 !py-2 text-sm max-sm:!px-3">
+              {/* the short label on phones, so it fits next to the logo */}
+              <span className="sm:hidden">Sign up</span>
+              <span className="hidden sm:inline">Create account</span>
             </NavLink>
           </nav>
         )}
@@ -332,8 +348,12 @@ export default function Navbar() {
 
       {/* phones and tablets: everything in one list */}
       {open && user && (
-        <nav className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-surface px-4 py-3 lg:hidden" aria-label="Mobile">
-          <div className="flex flex-col gap-0.5">
+        // a sheet from just below the bar (3px line + 4rem) to the bottom of the screen; it scrolls on its own
+        <nav
+          className="fixed inset-x-0 bottom-0 top-[calc(4rem+3px)] overflow-y-auto overscroll-contain border-t border-line bg-surface px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 lg:hidden"
+          aria-label="Mobile"
+        >
+          <div className="mx-auto flex max-w-xl flex-col gap-0.5">
             <p className="mb-1 flex flex-wrap items-center gap-2 px-3 py-1 text-sm text-ink-faint">
               <Avatar name={user.name} src={user.avatar} size="sm" tone={isAdmin ? 'gold' : 'dark'} />
               Signed in as {user.name}
@@ -394,6 +414,7 @@ export default function Navbar() {
                 My profile
               </NavLink>
             )}
+            <ThemeToggle withLabel className="flex w-full items-center gap-2 !rounded-md !px-3 !py-2.5 text-left text-[15px] font-medium !text-ink sm:hidden" />
             <button type="button" onClick={handleLogout} className="btn btn-secondary mt-3">
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Log out

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useActiveOverlay } from '../utils/overlay';
 
 // Pages where a floating button would cover something (the message box at the bottom of a chat), or
 // that already are the item form.
@@ -19,10 +20,11 @@ export default function SellFab() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [turning, setTurning] = useState(false);
+  const overlay = useActiveOverlay(); // hidden while the phone menu is open, so it never covers a menu item
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => setTurning(false), [pathname]);
-  if (!sellFabShown(user, pathname)) return null;
+  if (!sellFabShown(user, pathname) || overlay === 'menu') return null;
 
   // a click turns the "+" a quarter circle, then opens the form (the button is hidden there, so it turns first).
   // Ctrl/Cmd/Shift-clicks open a new tab as usual; people who ask for less motion go straight there.

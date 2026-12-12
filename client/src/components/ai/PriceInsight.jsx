@@ -188,7 +188,7 @@ export default function PriceInsight({ listingId, mine = false, onSuggestOffer, 
         </button>
       )}
       {!compact && <Factors estimate={estimate} />}
-      <p className="mt-2 text-[11px] text-ink-faint">An estimate from WeReUse's own AI, trained on campus sale prices. Always check the item yourself.</p>
+      <p className="mt-2 text-[11px] text-ink-faint">An estimate from WeReUse AI Assistant, trained on campus sale prices. Always check the item yourself.</p>
     </section>
   );
 }

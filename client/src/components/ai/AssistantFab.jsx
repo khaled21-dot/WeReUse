@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { CONDITION_LABELS, imageUrl, priceLabel } from '../../utils/listings';
 import { HIDDEN_ON, sellFabShown } from '../SellFab';
 import ReUseAiMark from './ReUseAiMark';
+import { PHONE, useActiveOverlay, useMediaQuery, useOverlay, useScrollLock } from '../../utils/overlay';
 import { AI_NAME } from './PriceInsight';
 
 const STARTERS = ['Find a used laptop under 30k', 'Free books', 'How do I get verified?', 'How does payment work?'];
@@ -123,7 +124,10 @@ function Suggestions({ items, onPick, disabled }) {
 export default function AssistantFab() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOverlay('assistant'); // opening it closes the phone menu / notifications
+  const otherOverlay = useActiveOverlay();
+  const phone = useMediaQuery(PHONE);
+  useScrollLock(open && phone); // on a phone the chat fills the screen: the page behind must not scroll
   // the icon turns half a circle each time the chat opens or closes, always the same way round:
   // open = 180°, closed again = 360° (back where it started). Nothing turns when the page loads.
   const [turns, setTurns] = useState(0);
@@ -274,9 +278,13 @@ export default function AssistantFab() {
   // normal: a chat-sized box. Expanded: most of the screen (on a phone, the whole width and height).
   const room = raised ? '11rem' : '7.5rem'; // space for the round buttons below the panel
   // expanded: from just below the navbar (4rem + its 3px line) down to the round buttons
-  const size = expanded
-    ? { cls: 'w-[calc(100vw-1.5rem)] sm:w-[min(52rem,calc(100vw-3rem))]', style: { height: `calc(100vh - ${room} - 4.75rem)` } }
-    : { cls: 'w-[calc(100vw-1.5rem)] sm:w-[26rem]', style: { maxHeight: `min(40rem, calc(100vh - ${room} - 4.75rem))` } } // never over the navbar;
+  // (dvh = the height that is really visible, without the phone browser's address bar)
+  const size = phone
+    ? // phones: the whole screen, like a chat app (it has its own close button; the keyboard pushes the box up)
+      { cls: 'inset-0 h-[100dvh] w-full rounded-none border-0', style: { paddingBottom: 'env(safe-area-inset-bottom)', paddingTop: 'env(safe-area-inset-top)' } }
+    : expanded
+      ? { cls: `right-6 w-[min(52rem,calc(100vw-3rem))] ${raised ? 'bottom-[10rem]' : 'bottom-24'}`, style: { height: `calc(100dvh - ${room} - 4.75rem)` } }
+      : { cls: `right-6 w-[26rem] ${raised ? 'bottom-[10rem]' : 'bottom-24'}`, style: { maxHeight: `min(40rem, calc(100dvh - ${room} - 4.75rem))` } }; // never over the navbar
 
   return (
     <>
@@ -286,9 +294,8 @@ export default function AssistantFab() {
           role="dialog"
           aria-labelledby={titleId}
           data-size={expanded ? 'expanded' : 'normal'}
-          className={`fixed right-3 z-[61] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-pop transition-[width,height] duration-200 sm:right-6 ${size.cls} ${
-            raised ? 'bottom-[9.25rem] sm:bottom-[10rem]' : 'bottom-[5.5rem] sm:bottom-24'
-          }`}
+          aria-modal={phone ? 'true' : undefined}
+          className={`fixed flex flex-col overflow-hidden bg-surface ${phone ? 'z-[80]' : 'z-[61] rounded-2xl border border-line shadow-pop transition-[width,height] duration-200'} ${size.cls}`}
           style={size.style}
         >
           <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
@@ -310,6 +317,7 @@ export default function AssistantFab() {
                 <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             )}
+            {!phone && (
             <button
               type="button"
               onClick={toggleSize}
@@ -320,13 +328,14 @@ export default function AssistantFab() {
             >
               {expanded ? <Minimize2 className="h-[18px] w-[18px]" aria-hidden="true" /> : <Maximize2 className="h-[18px] w-[18px]" aria-hidden="true" />}
             </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setOpen(false);
                 buttonRef.current?.focus();
               }}
-              aria-label="Close the assistant"
+              aria-label={`Close the ${AI_NAME} chat`}
               className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/5 hover:text-ink"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -345,7 +354,7 @@ export default function AssistantFab() {
             </div>
           )}
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+          <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
             <p className="text-center text-[11px] text-ink-faint">Your chat is kept for {saved.keepDays} days, then deleted automatically.</p>
             <AssistantMessage
               m={{
@@ -435,7 +444,7 @@ export default function AssistantFab() {
         title={AI_NAME}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className={`fixed right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
+        className={`fixed right-5 z-[60] h-14 w-14 ${otherOverlay === 'menu' ? 'hidden' : 'flex'} items-center justify-center rounded-full border border-line bg-surface shadow-lg shadow-blue-900/20 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 active:scale-95 sm:right-6 ${
           raised ? 'bottom-[5.25rem] sm:bottom-[5.75rem]' : 'bottom-5 sm:bottom-6'
         }`}
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}

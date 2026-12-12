@@ -6,11 +6,12 @@ import { useRealtimeEvent } from '../context/RealtimeContext';
 import { useAuth } from '../context/AuthContext';
 import { notificationApi } from '../api';
 import { timeAgo } from '../utils/format';
+import { useOverlay } from '../utils/overlay';
 
 export default function NotificationBell({ refreshKey }) {
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOverlay('notifications'); // opening it closes the menu / assistant
   const [soundOn, setSoundState] = useState(isSoundOn);
   const wrapRef = useRef(null);
   const seenRef = useRef(null); // ids already shown (null until the first load: old notifications never chime)
@@ -77,7 +78,7 @@ export default function NotificationBell({ refreshKey }) {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   const markAll = async () => {
     try {
@@ -146,7 +147,7 @@ export default function NotificationBell({ refreshKey }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+        <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-lg max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(4rem+3px+0.5rem)] max-sm:mt-0 max-sm:w-auto max-sm:max-w-none">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 className="font-display text-base font-bold">Notifications</h2>
             <div className="flex items-center gap-1">
@@ -170,7 +171,7 @@ export default function NotificationBell({ refreshKey }) {
           {items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-ink-faint">Nothing here yet. Updates about your account will show up here.</p>
           ) : (
-            <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+            <ul className="max-h-80 divide-y divide-line overflow-y-auto overscroll-contain max-sm:max-h-[calc(100dvh-10rem)]">
               {items.map((n) => (
                 <li key={n.id}>
                   <button

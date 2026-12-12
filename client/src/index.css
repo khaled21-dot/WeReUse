@@ -236,3 +236,19 @@
 .dark .border-gold-200, .dark .border-gold-300 { border-color: rgb(230 188 0 / 0.35); }
 /* text on gold / coloured badges keeps its dark colour */
 .dark .bg-gold-400 .text-gold-900, .dark .bg-gold-400.text-gold-900 { color: #4a3600; }
+
+/* Phones: text boxes use 16px text. iPhones zoom the whole page into any box with smaller text when it is
+   tapped, which shifts the layout; 16px stops that. Checkboxes, radios and sliders are not affected. */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* nothing may make the page wider than the screen (a long word or link wraps instead) */
+html,
+body {
+  overflow-x: clip;
+}
